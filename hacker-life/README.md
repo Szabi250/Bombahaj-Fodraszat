@@ -22,12 +22,13 @@ A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet ne
 - Játékbeli terminál a memóriában lévő fájlrendszeren: `help`, `pwd`, `ls`, `cd`, `mkdir`, `touch`, `cat`, `cp`, `mv`, `rm`, `history`, `whoami`, `date`, `clear`, `scan`, `missions`, `hint`
 - Virtuális fájlkezelő mappákkal és szerkeszthető szövegfájlokkal
 - Leckék, amelyek a fájlrendszer vagy a Python-kimenet állapotát ellenőrzik
+- Akadémia: rang, XP, napi kihívás, elérhető és zárt termek, jelvények
+- Archív belépő: végigjátszható történet a virtuális fájlon és egy játékban rajzolt belső oldalon. Három tipp van, mindegyik 15 XP-t levon
 - Profil: XP, szint, jelvények, mentés és visszatöltés
 - Python műhely: szerkeszthető példák, Pyodide a böngészőben. Ha nem töltődik be, hibaüzenet jelenik meg, a kód nem fut le
 - Kizárólag szimulált hálózati labor
 - Helyben kiértékelt jelszóerősség-minta
-- Oktató Python-példa szimulált kimenettel
-- Küldetések, XP, szintek és mentés
+- Küldetések, XP, szintek és mentés. A zárt termek kártyák, nincs rajtuk üres gomb
 
 ## Biztonsági határok
 
@@ -39,7 +40,7 @@ Az ablak a címsoránál fogva húzható. A szélei és a jobb alsó fogantyú m
 
 ## Következő fejlesztési ötletek
 
-- Több fejezetes küldetéssor
+- A zárt termek feladatai: Forgotten Server, Corporate Secrets, Underground Base, Network Outpost, Digital Vault, Ghost Protocol, Secret Research Facility
 - Interaktív Linux-parancsleckék a meglévő szimulált terminálban
 - Valódi Python futtatás külön, korlátozott helyi sandboxban
 - Helyi, szándékosan sérülékeny oktatólaborhoz kapcsolódó opcionális modul

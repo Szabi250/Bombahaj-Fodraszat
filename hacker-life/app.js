@@ -19,7 +19,14 @@ const state = {
   achievements: [],
   pythonLast: null,
   passwordStrong: false,
-  openFile: ""
+  openFile: "",
+  readFiles: [],
+  casePage: "",
+  caseSeen: [],
+  caseAnswer: "",
+  caseHints: {},
+  caseNote: "",
+  dailyDate: ""
 };
 
 const missions = [
@@ -83,7 +90,67 @@ const missions = [
     steps: [
       {id: "run", text: "Sikeres futás, a kimenetben szerepel: Helló", check: () => !!(state.pythonLast && state.pythonLast.ok && String(state.pythonLast.stdout).includes("Helló"))}
     ]
+  },
+  {
+    id: "archive",
+    title: "Archív belépő",
+    story: "Az éjszakai ügyelet kódja kettévált. Az egyik fele a virtuális lemezen van, a másik egy játékban megrajzolt hirdetőtáblán.",
+    desc: "Olvasd el a táblát, nyisd meg a belső oldalt, és írd be az egybeírt kódot.",
+    reward: 60,
+    difficulty: "Kezdő",
+    objective: "A kód a fájl első fele és a hirdetőtábla zárójel sora.",
+    steps: [
+      {id: "read", text: "Olvasd el: /home/player/archive/board.txt", check: () => state.readFiles.includes("/home/player/archive/board.txt")},
+      {id: "page", text: "Nyisd meg a játék böngészőjében: archive.lab/board", check: () => state.caseSeen.includes("archive.lab/board")},
+      {id: "code", text: "Írd be az ügyeletes kódot", check: () => normalizeCode(state.caseAnswer) === "LAMPION"}
+    ]
   }
+];
+
+const ROOMS = [
+  {id: "archive", title: "Archív belépő", difficulty: "Kezdő", story: "Egy kitalált archívum éjszakai kódja. A felek a virtuális lemezen és egy belső lapon vannak."},
+  {id: "forgotten", title: "Forgotten Server", difficulty: "Könnyű", story: "Egy leállított gyakorlószerver naplója. A feladat még nincs megnyitva."},
+  {id: "corporate", title: "Corporate Secrets", difficulty: "Közepes", story: "Egy kitalált iroda belső jegyzetei. A feladat még nincs megnyitva."},
+  {id: "underground", title: "Underground Base", difficulty: "Közepes", story: "A gyakorlóalagút térképe. A feladat még nincs megnyitva."},
+  {id: "outpost", title: "Network Outpost", difficulty: "Nehéz", story: "Egy kitalált őrszem csomópont. A feladat még nincs megnyitva."},
+  {id: "vault", title: "Digital Vault", difficulty: "Nehéz", story: "Egy kitalált széf. A feladat még nincs megnyitva."},
+  {id: "ghost", title: "Ghost Protocol", difficulty: "Nehéz", story: "Egy kitalált protokoll naplója. A feladat még nincs megnyitva."},
+  {id: "research", title: "Secret Research Facility", difficulty: "Nehéz", story: "A kutatólabor a sor végén. A feladat még nincs megnyitva."}
+];
+
+const ARCHIVE_HINTS = [
+  "A tábla a virtuális lemezen van: cat /home/player/archive/board.txt",
+  "A játék böngészőjébe írd: archive.lab/board. A cím nem hagyja el az oldalt.",
+  "A kód a fájl első fele és a tábla zárójel sora, egybeírva."
+];
+
+const BOARD_TEXT = "NEON ARCHÍVUM — belső tábla\nEz a fájl csak a játék virtuális lemezén van.\nAz ügyeletes kód első fele: LAMP\nA második fele a belső hirdetőtáblán olvasható.\nA hirdetőtábla a játék böngészőjében nyílik: archive.lab/board\n";
+
+const LAB_PAGES = {
+  "archive.lab": {
+    title: "NEON ARCHÍVUM",
+    lines: [
+      "Belső előtér. Ezt a lapot a játék rajzolja, külső weboldal nem nyílik.",
+      "Hirdetőtábla: archive.lab/board"
+    ]
+  },
+  "archive.lab/board": {
+    title: "HIRDETŐTÁBLA",
+    lines: [
+      "Zárójel: ION",
+      "Írd egybe a fájl első felével, szóköz nélkül."
+    ]
+  }
+};
+
+const DAILY_POOL = [
+  {id: "pwd", q: "Melyik parancs írja ki az aktuális mappát? Egy szó.", accept: ["pwd"], why: "A pwd a print working directory rövidítése."},
+  {id: "ls", q: "Melyik parancs listázza egy mappa tartalmát? Egy szó.", accept: ["ls"], why: "Az ls a mappa tartalmát listázza."},
+  {id: "mkdir", q: "Melyik parancs hoz létre mappát? Egy szó.", accept: ["mkdir"], why: "A mkdir mappát készít a virtuális lemezen."},
+  {id: "cat", q: "Melyik parancs írja ki egy szövegfájl tartalmát? Egy szó.", accept: ["cat"], why: "A cat kiírja a virtuális fájl szövegét."},
+  {id: "browser", q: "A jelszómintát hol nézi a labor: a böngészőben, vagy egy külső szerveren? Egy szó.", accept: ["böngésző", "bongeszo"], why: "A minta nem hagyja el a böngészőt."},
+  {id: "ip", q: "Melyik dokumentációs címet mutatja a labor a gyakorlószerverre? Négy szám, pontokkal.", accept: ["192.0.2.10"], why: "A 192.0.2.0/24 tartomány dokumentációs példa, a labor nem küld csomagot."},
+  {id: "home", q: "A ~ jel melyik mappát jelenti ebben a játékban? Írd az útvonalat.", accept: ["/home/player"], why: "A játékban a ~ a /home/player mappa."}
 ];
 
 const lessons = [
@@ -102,7 +169,8 @@ const achievementDefs = [
   {id: "archivist", title: "Rendszerező", desc: "Másoltál vagy átneveztél.", reward: 10, check: () => state.commandLog.includes("cp") || state.commandLog.includes("mv")},
   {id: "student", title: "Tanuló", desc: "Teljesítettél egy leckét.", reward: 10, check: () => Object.keys(state.lessonDone).length > 0},
   {id: "interpreter", title: "Értelmező", desc: "A Python-értelmező lefuttatott egy programot.", reward: 15, check: () => !!(state.pythonLast && state.pythonLast.ok)},
-  {id: "ranked", title: "Második szint", desc: "Elérted a 2. szintet.", reward: 0, check: () => state.level >= 2}
+  {id: "ranked", title: "Második szint", desc: "Elérted a 2. szintet.", reward: 0, check: () => state.level >= 2},
+  {id: "duty", title: "Ügyeletes", desc: "Megfejtetted az archívum kódját.", reward: 10, check: () => state.completed.includes("archive")}
 ];
 
 const appNames = {
@@ -114,6 +182,7 @@ const appNames = {
   missions: "KÜLDETÉSKÖZPONT",
   lessons: "LECKÉK",
   profile: "PROFIL",
+  academy: "AKADÉMIA",
   about: "NÉVJEGY"
 };
 
@@ -198,7 +267,20 @@ function ensureVfs() {
   else state.vfs = {cwd: "/home/player", root: clean};
   const resolved = resolvePath(cwd);
   if (resolved && vfsKind(resolved) === "dir") state.vfs.cwd = resolved;
+  ensureStoryFiles();
   syncPathList();
+}
+
+function ensureStoryFiles() {
+  const home = state.vfs.root.children.home;
+  const player = home && home.type === "dir" ? home.children.player : null;
+  if (!player || player.type !== "dir") return;
+  if (!player.children.archive || player.children.archive.type !== "dir") {
+    player.children.archive = {type: "dir", children: {}};
+  }
+  const board = player.children.archive.children["board.txt"];
+  const keep = board && board.type === "file" && (state.completed.includes("archive") || String(board.content).includes("LAMP"));
+  if (!keep) player.children.archive.children["board.txt"] = {type: "file", content: BOARD_TEXT};
 }
 
 function countNodes(node) {
@@ -260,6 +342,13 @@ function vfsOk(value) {
 function rememberCommand(name) {
   if (!state.commandLog.includes(name)) state.commandLog.push(name);
   if (state.commandLog.length > 200) state.commandLog.splice(0, state.commandLog.length - 200);
+}
+
+function rememberRead(path) {
+  const resolved = resolvePath(path);
+  if (!resolved || state.readFiles.includes(resolved)) return;
+  state.readFiles.push(resolved);
+  if (state.readFiles.length > 80) state.readFiles.shift();
 }
 
 function syncPathList() {
@@ -433,6 +522,7 @@ const BANNER = [
 ];
 
 const windows = {};
+let academyView = "home";
 let zCounter = 5;
 let cascade = 0;
 const typedHistory = [];
@@ -450,6 +540,7 @@ function icon(app) {
     missions: "i-missions",
     lessons: "i-lessons",
     profile: "i-profile",
+    academy: "i-academy",
     about: "i-about"
   }[app] || "i-about";
   return `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -498,6 +589,19 @@ function load() {
       };
     }
     state.passwordStrong = !!data.passwordStrong;
+    if (Array.isArray(data.readFiles)) {
+      state.readFiles = data.readFiles.filter((item) => typeof item === "string" && item.startsWith("/")).slice(-80);
+    }
+    if (typeof data.casePage === "string" && LAB_PAGES[data.casePage]) state.casePage = data.casePage;
+    if (Array.isArray(data.caseSeen)) {
+      state.caseSeen = data.caseSeen.filter((item) => typeof item === "string" && LAB_PAGES[item]).slice(-12);
+    }
+    if (typeof data.caseAnswer === "string") state.caseAnswer = data.caseAnswer.slice(0, 80);
+    if (typeof data.caseNote === "string") state.caseNote = data.caseNote.slice(0, 240);
+    if (data.caseHints && typeof data.caseHints === "object" && Array.isArray(data.caseHints.archive)) {
+      state.caseHints.archive = [0, 1, 2].map((index) => !!data.caseHints.archive[index]);
+    }
+    if (typeof data.dailyDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.dailyDate)) state.dailyDate = data.dailyDate;
     if (Array.isArray(data.commandHistory)) {
       typedHistory.splice(0, typedHistory.length);
       data.commandHistory.filter((item) => typeof item === "string").slice(-80).forEach((item) => typedHistory.push(item));
@@ -559,15 +663,31 @@ function updateStats() {
   if (bar) bar.style.width = Math.max(0, Math.min(100, (state.xp / need) * 100)) + "%";
 }
 
+function hintFlags(id) {
+  const current = state.caseHints[id];
+  const flags = [0, 1, 2].map((index) => Array.isArray(current) && !!current[index]);
+  state.caseHints[id] = flags;
+  return flags;
+}
+
+function missionReward(mission) {
+  if (!mission) return 0;
+  if (mission.id !== "archive") return mission.reward;
+  const used = hintFlags("archive").filter(Boolean).length;
+  return Math.max(15, mission.reward - used * 15);
+}
+
 function complete(id) {
   if (state.completed.includes(id)) return;
   state.completed.push(id);
   const mission = missions.find((item) => item.id === id);
-  if (mission) addXP(mission.reward);
-  toast("Küldetés teljesítve! +" + (mission ? mission.reward : 0) + " XP");
+  const reward = missionReward(mission);
+  if (reward) addXP(reward);
+  toast("Küldetés teljesítve! +" + reward + " XP");
   refreshIfOpen("missions");
   refreshIfOpen("about");
   refreshIfOpen("profile");
+  refreshIfOpen("academy");
 }
 
 function gradeLesson(lesson) {
@@ -643,6 +763,7 @@ function report(result) {
 }
 
 function runCommand(raw) {
+  const readsBefore = state.readFiles.length;
   const cmd = String(raw || "").trim();
   if (!cmd) return;
   typedHistory.push(cmd);
@@ -687,7 +808,12 @@ function runCommand(raw) {
       break;
     case "cat":
       if (!args[0]) pushTerm("Használat: cat <fájl>", "error");
-      else report(readFile(args[0]));
+      else {
+        const looked = resolvePath(args[0]);
+        const result = readFile(args[0]);
+        if (result.ok && looked) rememberRead(looked);
+        report(result);
+      }
       break;
     case "cp":
       if (args.length < 2) pushTerm("Használat: cp <forrás> <cél>", "error");
@@ -708,7 +834,7 @@ function runCommand(raw) {
       pushTerm(state.commandHistory.map((line, index) => String(index + 1).padStart(3, " ") + "  " + line).join("\n"));
       break;
     case "whoami":
-      pushTerm("player — kezdő biztonsági kutató · szint " + state.level);
+      pushTerm("player — " + rankName() + " · szint " + state.level);
       break;
     case "date":
       pushTerm(new Date().toLocaleString("hu-HU"));
@@ -738,6 +864,7 @@ function runCommand(raw) {
   if (prompt) prompt.textContent = shellPrompt();
   if (changed && !filesDirty()) refreshIfOpen("files");
   gradeAll();
+  if (state.readFiles.length !== readsBefore) refreshIfOpen("academy");
   save({silent: true});
 }
 
@@ -812,6 +939,105 @@ function pythonApp() {
   <div class="hint">A műhely elutasítja a hálózati és folyamatkezelő hívásokat. A print kimenete az értelmezőtől jön, nem egy előre írt szövegből.</div>`;
 }
 
+function rankName() {
+  const ranks = ["Újonc", "Gyakornok", "Archivista", "Elemző", "Őrszem", "Protokoll"];
+  return ranks[Math.min(ranks.length - 1, Math.max(0, state.level - 1))];
+}
+
+function todayKey() {
+  return new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Budapest", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+}
+
+function dayOfYear(iso) {
+  const parts = iso.split("-").map(Number);
+  const start = Date.UTC(parts[0], 0, 1);
+  const now = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  return Math.floor((now - start) / 86400000);
+}
+
+function dailyChallenge() {
+  const key = todayKey();
+  return DAILY_POOL[dayOfYear(key) % DAILY_POOL.length];
+}
+
+function foldAnswer(value) {
+  return String(value || "").trim().toLowerCase()
+    .replace(/á/g, "a").replace(/é/g, "e").replace(/í/g, "i")
+    .replace(/ó/g, "o").replace(/ö/g, "o").replace(/ő/g, "o")
+    .replace(/ú/g, "u").replace(/ü/g, "u").replace(/ű/g, "u")
+    .replace(/\s+/g, "");
+}
+
+function normalizeCode(value) {
+  return String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function normalizeLabAddress(value) {
+  let text = String(value || "").trim().toLowerCase();
+  text = text.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  text = text.replace(/^\/+/, "");
+  text = text.split(/[?#\s]/)[0];
+  return text.replace(/\/+$/, "");
+}
+
+function roomLockText(room) {
+  const index = ROOMS.findIndex((item) => item.id === room.id);
+  const previous = index > 0 ? ROOMS[index - 1] : null;
+  if (previous && !isDone(previous.id)) return "Zárva. Előbb: " + previous.title + ".";
+  return "Zárva. A feladat még nincs megnyitva.";
+}
+
+function academyHome() {
+  const need = state.level * 100;
+  const storyDone = ROOMS.filter((room) => isDone(room.id)).length;
+  const practice = missions.filter((mission) => mission.id !== "archive");
+  const practiceDone = practice.filter((mission) => isDone(mission.id)).length;
+  const daily = dailyChallenge();
+  const dailyReady = state.dailyDate === todayKey();
+  const practiceCards = practice.map((mission) => {
+    const done = isDone(mission.id);
+    return `<article class="room-card"><h3>${done ? "✓ " : ""}${escapeHtml(mission.title)}</h3><p>${escapeHtml(mission.story)}</p><small>${mission.reward} XP</small>${done ? "" : `<div class="action-row"><button type="button" class="action-button" data-practice="${mission.id}">HELYSZÍN</button></div>`}</article>`;
+  }).join("");
+  const archive = missions.find((mission) => mission.id === "archive");
+  const archiveCard = `<article class="room-card"><h3>${isDone("archive") ? "✓ " : ""}${escapeHtml(archive.title)}</h3><p>${escapeHtml(archive.story)}</p><small>${escapeHtml(archive.difficulty)} · most ${missionReward(archive)} XP</small><div class="action-row"><button type="button" class="action-button primary" data-academy="case">${isDone("archive") ? "MEGOLDÁS" : "MEGNYITÁS"}</button></div></article>`;
+  const locked = ROOMS.filter((room) => room.id !== "archive").map((room) => `<article class="room-card locked"><h3>○ ${escapeHtml(room.title)}</h3><p>${escapeHtml(room.story)}</p><small>${escapeHtml(room.difficulty)} · ${escapeHtml(roomLockText(room))}</small></article>`).join("");
+  const badges = achievementDefs.map((item) => {
+    const owned = state.achievements.includes(item.id);
+    return `<article class="badge ${owned ? "" : "locked"}"><h3>${owned ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
+  }).join("");
+  return `<div class="panel academy-head"><div><div class="panel-title">AKADÉMIA</div><div class="rank-chip">${escapeHtml(rankName())}</div><p class="muted">player · szint ${state.level}</p></div><div><div class="big-stat">${state.xp} / ${need}</div><p class="muted">XP a következő szintig</p><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div></div></div>
+  <div class="panel"><div class="panel-title">HALADÁS</div><p class="muted">Történet: ${storyDone} / ${ROOMS.length} terem · Gyakorlat: ${practiceDone} / ${practice.length}</p><div class="progress"><span style="width:${(storyDone / ROOMS.length) * 100}%"></span></div></div>
+  <div class="panel"><div class="panel-title">NAPI KIHÍVÁS</div><p>${escapeHtml(daily.q)}</p>${dailyReady ? `<p class="hint">Mai feladat kész. ${escapeHtml(daily.why)}</p>` : `<form class="action-row" id="dailyForm"><input class="field" id="dailyAnswer" autocomplete="off" aria-label="Napi válasz" placeholder="Válasz"><button class="action-button primary" type="submit">ELLENŐRZÉS</button></form><p id="dailyResult" class="hint">A válasz csak akkor számít, ha stimmel. A gomb önmagában nem zárja a napot.</p>`}</div>
+  <div class="panel"><div class="panel-title">ELÉRHETŐ</div><div class="room-grid">${archiveCard}${practiceCards}</div></div>
+  <div class="panel"><div class="panel-title">ZÁRT TERMEK</div><div class="room-grid">${locked}</div></div>
+  <div class="panel"><div class="panel-title">JELVÉNYEK</div>${badges}</div>`;
+}
+
+function academyCase() {
+  const mission = missions.find((item) => item.id === "archive");
+  const done = isDone("archive");
+  const flags = hintFlags("archive");
+  const steps = mission.steps.map((step) => `<li class="${done || step.check() ? "done" : ""}">${done || step.check() ? "✓" : "○"} ${escapeHtml(step.text)}</li>`).join("");
+  const hints = ARCHIVE_HINTS.map((text, index) => `<div class="hint-block"><button type="button" class="action-button" data-case-hint="${index}" ${done || flags[index] ? "disabled" : ""}>${flags[index] ? (index + 1) + ". TIPP NYITVA" : (index + 1) + ". TIPP · −15 XP"}</button>${flags[index] ? `<p class="hint">${escapeHtml(text)}</p>` : ""}</div>`).join("");
+  const page = LAB_PAGES[state.casePage];
+  const pageHtml = page
+    ? `<article class="fake-page"><h3>${escapeHtml(page.title)}</h3>${page.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</article>`
+    : `<p class="muted">Még nincs megnyitott belső oldal.</p>`;
+  const explanation = done
+    ? `<div class="panel"><div class="panel-title">MAGYARÁZAT</div><p>A cat a játék memóriájában lévő fájlt olvasta. A böngészősáv csak egy előre megírt lapot rajzolt ki, hálózati kérés nélkül. A kód két darabja szándékosan külön volt, hogy mindkét forrást megnézd. ${flags.some(Boolean) ? "A megnyitott tippek csökkentették a jutalmat, a magyarázat megmarad." : "Tipp nélkül a teljes jutalom járt."}</p><p class="muted">Kapott jutalom: ${missionReward(mission)} XP.</p></div>`
+    : "";
+  return `<div class="action-row"><button type="button" class="action-button" data-academy="home">VISSZA AZ AKADÉMIÁRA</button></div>
+  <div class="panel"><div class="panel-title">${escapeHtml(mission.title)}</div><p>${escapeHtml(mission.story)}</p><p class="muted">${escapeHtml(mission.difficulty)} nehézség · jutalom most ${missionReward(mission)} XP. Minden megnyitott tipp 15 XP-t levon, a legkisebb jutalom 15 XP.</p><ul class="step-list">${steps}</ul></div>
+  <div class="panel"><div class="panel-title">JÁTÉK BÖNGÉSZŐ</div><p class="muted">A cím csak ezt a lapot választja ki. Innen nem nyílik külső webhely.</p><form class="fake-browser" id="labForm"><div class="fake-bar"><input class="field" id="labAddress" value="${escapeHtml(state.casePage)}" autocomplete="off" spellcheck="false" aria-label="Belső cím" placeholder="archive.lab" ${done ? "disabled" : ""}><button class="action-button primary" type="submit" ${done ? "disabled" : ""}>MEGNYITÁS</button></div>${pageHtml}</form></div>
+  <div class="panel"><div class="panel-title">VÁLASZ</div><form class="action-row" id="caseForm"><input class="field" id="caseAnswer" value="${escapeHtml(state.caseAnswer)}" autocomplete="off" aria-label="Ügyeletes kód" placeholder="A kód" ${done ? "disabled" : ""}><button class="action-button primary" type="submit" ${done ? "disabled" : ""}>ELLENŐRZÉS</button></form><p id="caseResult" class="hint">${escapeHtml(state.caseNote || "A hibás válasz nem teljesít. Előbb a fájl és a belső oldal is kell.")}</p></div>
+  <div class="panel"><div class="panel-title">HÁROM TIPP</div>${hints}</div>
+  ${explanation}`;
+}
+
+function academyApp() {
+  return academyView === "case" ? academyCase() : academyHome();
+}
+
 function missionsApp() {
   const doneCount = state.completed.filter((id) => missions.some((mission) => mission.id === id)).length;
   const cards = missions.map((mission, index) => {
@@ -837,7 +1063,7 @@ function profileApp() {
     return `<article class="badge ${owned ? "" : "locked"}"><h3>${owned ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
   }).join("");
   const lessonCount = Object.keys(state.lessonDone).length;
-  return `<div class="panel"><div class="panel-title">JÁTÉKOS</div><div class="big-stat">LVL ${state.level}</div><p class="muted">${state.xp} / ${need} XP · ${lessonCount} / ${lessons.length} lecke · ${state.completed.length} küldetés</p><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div></div>
+  return `<div class="panel"><div class="panel-title">JÁTÉKOS</div><div class="rank-chip">${escapeHtml(rankName())}</div><div class="big-stat">LVL ${state.level}</div><p class="muted">${state.xp} / ${need} XP · ${lessonCount} / ${lessons.length} lecke · ${state.completed.length} küldetés</p><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div></div>
   <div class="action-row"><button type="button" class="action-button primary" id="profileSave">MENTÉS</button><button type="button" class="action-button" id="profileRestore">VISSZATÖLTÉS</button></div>
   <div class="panel"><div class="panel-title">JELVÉNYEK</div>${badges}</div>`;
 }
@@ -858,6 +1084,7 @@ const renderers = {
   missions: missionsApp,
   lessons: lessonsApp,
   profile: profileApp,
+  academy: academyApp,
   about: aboutApp
 };
 
@@ -1290,7 +1517,11 @@ function bindAppEvents(root) {
   root.querySelectorAll("[data-edit]").forEach((row) => {
     row.addEventListener("click", () => {
       state.openFile = row.dataset.edit;
+      rememberRead(state.openFile);
       refreshIfOpen("files");
+      refreshIfOpen("academy");
+      gradeAll();
+      save({silent: true});
     });
   });
   root.querySelector("#fileSave")?.addEventListener("click", () => {
@@ -1339,11 +1570,86 @@ function bindAppEvents(root) {
   root.querySelectorAll("[data-hint]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.dataset.hint;
-      const app = {cli: "terminal", notebook: "files", net: "terminal", pass: "password", py: "python"}[id];
+      const app = {cli: "terminal", notebook: "files", net: "terminal", pass: "password", py: "python", archive: "academy"}[id];
       const mission = missions.find((item) => item.id === id);
+      if (id === "archive") academyView = "case";
+      if (app) openApp(app);
+      if (id === "archive") refreshIfOpen("academy");
+      if (mission) toast(mission.objective);
+    });
+  });
+  root.querySelectorAll("[data-academy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      academyView = button.dataset.academy === "case" ? "case" : "home";
+      refreshIfOpen("academy");
+    });
+  });
+  root.querySelectorAll("[data-practice]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const app = {cli: "terminal", notebook: "files", net: "terminal", pass: "password", py: "python"}[button.dataset.practice];
+      const mission = missions.find((item) => item.id === button.dataset.practice);
       if (app) openApp(app);
       if (mission) toast(mission.objective);
     });
+  });
+  root.querySelector("#labForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const addr = normalizeLabAddress(root.querySelector("#labAddress").value);
+    if (!LAB_PAGES[addr]) state.caseNote = "Nincs ilyen oldal a gyakorlóhálón. Külső webhely nem nyílik.";
+    else {
+      state.casePage = addr;
+      if (!state.caseSeen.includes(addr)) state.caseSeen.push(addr);
+      state.caseNote = "A lap a játékban jelent meg.";
+      gradeAll();
+    }
+    refreshIfOpen("academy");
+    save({silent: true});
+  });
+  root.querySelector("#caseForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = root.querySelector("#caseAnswer").value;
+    state.caseAnswer = value;
+    const codeOk = normalizeCode(value) === "LAMPION";
+    const readOk = state.readFiles.includes("/home/player/archive/board.txt");
+    const pageOk = state.caseSeen.includes("archive.lab/board");
+    if (!codeOk) state.caseNote = "Ez nem az ügyeletes kód. A két felet a fájl és a hirdetőtábla őrzi.";
+    else if (!readOk || !pageOk) state.caseNote = "A kód stimmel, de előbb olvasd el a táblát, és nyisd meg az archive.lab/board oldalt.";
+    else state.caseNote = "A kód helyes.";
+    gradeAll();
+    refreshIfOpen("academy");
+    save({silent: true});
+  });
+  root.querySelectorAll("[data-case-hint]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (isDone("archive")) return;
+      const index = Number(button.dataset.caseHint);
+      const flags = hintFlags("archive");
+      if (!flags[index]) {
+        flags[index] = true;
+        state.caseNote = "Tipp megnyitva. A jutalom 15 XP-vel kevesebb.";
+        toast("Tipp megnyitva. A jutalom 15 XP-vel kevesebb.");
+      }
+      refreshIfOpen("academy");
+      save({silent: true});
+    });
+  });
+  root.querySelector("#dailyForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (state.dailyDate === todayKey()) return;
+    const daily = dailyChallenge();
+    const given = foldAnswer(root.querySelector("#dailyAnswer").value);
+    const ok = daily.accept.some((item) => foldAnswer(item) === given);
+    const result = root.querySelector("#dailyResult");
+    if (!ok) {
+      if (result) result.textContent = "Ez még nem a válasz. A nap nyitva marad.";
+      return;
+    }
+    state.dailyDate = todayKey();
+    addXP(20);
+    toast("Napi kihívás kész! +20 XP");
+    refreshIfOpen("academy");
+    refreshIfOpen("profile");
+    save({silent: true});
   });
 }
 

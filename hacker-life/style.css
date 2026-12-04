@@ -194,6 +194,7 @@ body.interacting, body.interacting * { user-select: none !important; }
   gap: 10px;
   padding: 12px 0;
   z-index: 3;
+  overflow-y: auto;
 }
 .dock-icon {
   position: relative;
@@ -529,6 +530,21 @@ body.interacting, body.interacting * { user-select: none !important; }
 .badge.locked { opacity: .55; }
 .badge.locked h3 { color: var(--muted); }
 .file-editor { width: 100%; min-height: 140px; }
+.academy-head { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; }
+.rank-chip { color: var(--amber); letter-spacing: 1px; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.room-card { border: 2px solid #2b4554; background: #0d1a25; padding: 10px; }
+.room-card h3 { margin: 0 0 6px; color: var(--green); font-size: 18px; font-weight: 400; }
+.room-card p { margin: 0; color: var(--muted); font-size: 16px; }
+.room-card small { color: var(--cyan); display: block; margin-top: 6px; }
+.room-card.locked { opacity: .72; }
+.room-card.locked h3 { color: var(--muted); }
+.fake-browser { border: 2px solid #345366; background: #071018; }
+.fake-bar { display: flex; gap: 8px; padding: 8px; border-bottom: 2px solid #294454; }
+.fake-page { padding: 10px 12px; animation: pop .25s steps(3); }
+.fake-page h3 { margin: 0 0 6px; color: var(--amber); font-size: 18px; font-weight: 400; }
+.fake-page p { margin: 0 0 4px; }
+.hint-block { margin-bottom: 8px; }
 .field-wrap { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; color: var(--muted); font-size: 16px; }
 .field { background: #071018; border: 2px solid #294454; padding: 8px; color: var(--text); }
 textarea.field { min-height: 150px; resize: vertical; line-height: 1.45; width: 100%; }
@@ -592,7 +608,7 @@ textarea.field { min-height: 150px; resize: vertical; line-height: 1.45; width: 
   .shortcut-art { width: 40px; height: 40px; }
   .topbar, .taskbar { padding: 0 8px; gap: 6px; }
   .window-content { padding: 10px; }
-  .file-layout { grid-template-columns: 1fr; }
+  .file-layout, .academy-head { grid-template-columns: 1fr; }
   .xp-track { width: 48px; }
 }
 @media (max-width: 520px) {
