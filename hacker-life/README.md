@@ -19,8 +19,11 @@ A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet ne
 - Húzható, átméretezhető, minimalizálható és nagyítható ablakok
 - Több alkalmazás lehet nyitva egyszerre
 - Keskeny kijelzőn a dokk alulra kerül, az ablak a munkaterületet tölti ki
-- Játékbeli terminál: `help`, `pwd`, `ls`, `whoami`, `date`, `cat`, `clear`, `scan`, `missions`, `hint`
-- Virtuális fájlkezelő
+- Játékbeli terminál a memóriában lévő fájlrendszeren: `help`, `pwd`, `ls`, `cd`, `mkdir`, `touch`, `cat`, `cp`, `mv`, `rm`, `history`, `whoami`, `date`, `clear`, `scan`, `missions`, `hint`
+- Virtuális fájlkezelő mappákkal és szerkeszthető szövegfájlokkal
+- Leckék, amelyek a fájlrendszer vagy a Python-kimenet állapotát ellenőrzik
+- Profil: XP, szint, jelvények, mentés és visszatöltés
+- Python műhely: szerkeszthető példák, Pyodide a böngészőben. Ha nem töltődik be, hibaüzenet jelenik meg, a kód nem fut le
 - Kizárólag szimulált hálózati labor
 - Helyben kiértékelt jelszóerősség-minta
 - Oktató Python-példa szimulált kimenettel
@@ -28,7 +31,7 @@ A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet ne
 
 ## Biztonsági határok
 
-A terminál nem futtat operációs rendszer-parancsokat. A `scan` parancs és a hálózati labor csak előre rögzített, dokumentációs IP-címeket mutat (192.0.2.10 és 192.0.2.20); nem végez hálózati vizsgálatot és nem küld csomagot. A Python panel nem futtat tetszőleges Python-kódot. A jelszómező tartalma nem hagyja el a böngészőt. A prototípus nem kapcsolódik külső célrendszerekhez.
+A terminál nem futtat operációs rendszer-parancsokat, és nem éri el a számítógép fájljait. A `scan` parancs és a hálózati labor csak előre rögzített, dokumentációs IP-címeket mutat (192.0.2.10 és 192.0.2.20); nem végez hálózati vizsgálatot és nem küld csomagot. A Python a böngészőbe töltött értelmezőben fut; a hálózati és folyamatkezelő hívásokat a műhely elutasítja. Ha az értelmező nem töltődik be, a program nem fut le. A jelszómező tartalma nem hagyja el a böngészőt.
 
 ## Ablakok
 

@@ -73,6 +73,21 @@
       <rect x="7" y="6" width="2" height="5" fill="#7dffc3"/>
       <rect x="5" y="11" width="6" height="2" fill="#7dffc3"/>
     </symbol>
+    <symbol id="i-lessons" viewBox="0 0 16 16">
+      <rect x="3" y="2" width="10" height="12" fill="#1a2740"/>
+      <rect x="3" y="2" width="10" height="1" fill="#ffc857"/>
+      <rect x="3" y="13" width="10" height="1" fill="#ffc857"/>
+      <rect x="3" y="2" width="1" height="12" fill="#ffc857"/>
+      <rect x="12" y="2" width="1" height="12" fill="#ffc857"/>
+      <rect x="5" y="5" width="6" height="1" fill="#7dffc3"/>
+      <rect x="5" y="8" width="6" height="1" fill="#7ee7ff"/>
+      <rect x="5" y="11" width="4" height="1" fill="#ff4fa3"/>
+    </symbol>
+    <symbol id="i-profile" viewBox="0 0 16 16">
+      <rect x="6" y="2" width="4" height="4" fill="#7ee7ff"/>
+      <rect x="4" y="8" width="8" height="5" fill="#7dffc3"/>
+      <rect x="3" y="13" width="10" height="1" fill="#ffc857"/>
+    </symbol>
   </svg>
 
   <div class="boot" id="boot">
@@ -104,12 +119,15 @@ külső kapcsolat ...... nincs</pre>
             <button type="button" data-app="password">Jelszólabor</button>
             <button type="button" data-app="python">Python műhely</button>
             <button type="button" data-app="missions">Küldetések</button>
+            <button type="button" data-app="lessons">Leckék</button>
+            <button type="button" data-app="profile">Profil</button>
           </div>
         </div>
         <div class="menu">
           <button type="button" class="menu-btn" data-menu="system" aria-expanded="false" aria-controls="menu-system">Rendszer</button>
           <div class="menu-pop" id="menu-system" hidden>
             <button type="button" id="saveMenu">Mentés</button>
+            <button type="button" id="restoreMenu">Visszatöltés</button>
             <button type="button" id="aboutButton">Névjegy</button>
           </div>
         </div>
@@ -131,6 +149,8 @@ külső kapcsolat ...... nincs</pre>
         <button type="button" class="dock-icon" data-app="password" title="Jelszólabor"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-password"/></svg></button>
         <button type="button" class="dock-icon" data-app="python" title="Python műhely"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-python"/></svg></button>
         <button type="button" class="dock-icon" data-app="missions" title="Küldetések"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-missions"/></svg></button>
+        <button type="button" class="dock-icon" data-app="lessons" title="Leckék"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-lessons"/></svg></button>
+        <button type="button" class="dock-icon" data-app="profile" title="Profil"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-profile"/></svg></button>
       </aside>
 
       <section class="desktop-area" id="desktopArea">
@@ -181,6 +201,8 @@ külső kapcsolat ...... nincs</pre>
           <button type="button" class="desktop-shortcut" data-app="files"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-files"/></svg></span><span>Fájlok</span></button>
           <button type="button" class="desktop-shortcut" data-app="network"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-network"/></svg></span><span>Hálózat</span></button>
           <button type="button" class="desktop-shortcut" data-app="python"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-python"/></svg></span><span>Python</span></button>
+          <button type="button" class="desktop-shortcut" data-app="lessons"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-lessons"/></svg></span><span>Leckék</span></button>
+          <button type="button" class="desktop-shortcut" data-app="profile"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-profile"/></svg></span><span>Profil</span></button>
         </div>
 
         <aside class="desk-widget" aria-label="Laborállapot">
@@ -221,6 +243,8 @@ külső kapcsolat ...... nincs</pre>
       <button type="button" data-app="password">Jelszólabor</button>
       <button type="button" data-app="python">Python műhely</button>
       <button type="button" data-app="missions">Küldetések</button>
+      <button type="button" data-app="lessons">Leckék</button>
+      <button type="button" data-app="profile">Profil</button>
       <button type="button" id="startAbout">Névjegy</button>
     </div>
   </main>

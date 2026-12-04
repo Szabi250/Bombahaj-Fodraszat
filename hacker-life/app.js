@@ -1,6 +1,7 @@
-/* HACKER LIFE — helyi, offline szimuláció.
-   A terminál, a hálózati labor és a Python műhely nem ér el valós hálózatot,
-   nem futtat rendszerparancsot és nem értelmez tetszőleges kódot. */
+/* HACKER LIFE — helyi gyakorló.
+   A terminál csak a játék memóriájában lévő fájlrendszert éri. Nincs gépi parancs,
+   nincs külső vizsgálat. A Python a böngészőben fut, és a hálózati vagy
+   folyamatkezelő hívásokat a műhely elutasítja. */
 const $ = (s) => document.querySelector(s);
 
 const state = {
@@ -8,16 +9,100 @@ const state = {
   level: 1,
   completed: [],
   currentApp: "terminal",
-  files: ["/home/player/readme.txt", "/home/player/notes.txt", "/home/player/lab/"],
+  files: [],
   terminalHistory: [],
-  layout: {}
+  layout: {},
+  vfs: null,
+  commandHistory: [],
+  commandLog: [],
+  lessonDone: {},
+  achievements: [],
+  pythonLast: null,
+  passwordStrong: false,
+  openFile: ""
 };
 
 const missions = [
-  {id:"cli", title:"Első lépések a terminálban", desc:"Ismerd meg a pwd, ls és help parancsokat a virtuális gépen.", reward:30, objective:"Futtasd le a pwd, ls és help parancsokat."},
-  {id:"net", title:"A laborhálózat feltérképezése", desc:"Vizsgáld meg a kizárólag játékbeli, szimulált hálózatot.", reward:40, objective:"Indítsd el a szimulált hálózati vizsgálatot."},
-  {id:"pass", title:"Erős jelszó nyomában", desc:"Tesztelj egy mintajelszót, és tanuld meg, mitől erős egy jelszó.", reward:30, objective:"Elemezz egy jelszót a Jelszólaborban."},
-  {id:"py", title:"Python: az első sor", desc:"Olvass el egy rövid Python példát, majd futtasd le a beépített oktatási mintát.", reward:40, objective:"Futtasd le a Python műhely bemutató példáját."}
+  {
+    id: "cli",
+    title: "Első lépések a terminálban",
+    story: "A gyakorlógép terminálja vár. Három parancs elég, hogy lásd, hol vagy.",
+    desc: "Ismerd meg a pwd, ls és help parancsokat a virtuális gépen.",
+    reward: 30,
+    objective: "Futtasd le a pwd, ls és help parancsokat.",
+    steps: [
+      {id: "pwd", text: "Futtasd: pwd", check: () => state.commandLog.includes("pwd")},
+      {id: "ls", text: "Futtasd: ls", check: () => state.commandLog.includes("ls")},
+      {id: "help", text: "Futtasd: help", check: () => state.commandLog.includes("help")}
+    ]
+  },
+  {
+    id: "notebook",
+    title: "A jegyzetfüzet",
+    story: "A laborban saját mappa és saját fájl nélkül nincs mire emlékezni.",
+    desc: "Hozz létre mappát és fájlt a virtuális lemezen.",
+    reward: 40,
+    objective: "Legyen /home/player/jegyzetek mappa, és a hello.txt tartalmazza: szia",
+    steps: [
+      {id: "dir", text: "Mappa: /home/player/jegyzetek", check: () => vfsKind("/home/player/jegyzetek") === "dir"},
+      {id: "file", text: "Fájl: /home/player/hello.txt, benne a szó: szia", check: () => {
+        const node = vfsNode("/home/player/hello.txt");
+        return !!node && node.type === "file" && node.content.includes("szia");
+      }}
+    ]
+  },
+  {
+    id: "net",
+    title: "A laborhálózat feltérképezése",
+    story: "A térkép előre le van rajzolva. A scan parancs csak ezt a rajzot olvassa fel.",
+    desc: "Vizsgáld meg a kizárólag játékbeli, szimulált hálózatot.",
+    reward: 40,
+    objective: "Írd a terminálba: scan",
+    steps: [
+      {id: "scan", text: "Terminálparancs: scan", check: () => state.commandLog.includes("scan")}
+    ]
+  },
+  {
+    id: "pass",
+    title: "Erős jelszó nyomában",
+    story: "A jelszólabor csak azt nézi, amit begépelsz. Gyenge minta nem elég.",
+    desc: "Tesztelj egy mintajelszót, és tanuld meg, mitől erős egy jelszó.",
+    reward: 30,
+    objective: "Elemezz egy legalább 12 karakteres, vegyes mintajelszót.",
+    steps: [
+      {id: "strong", text: "Egy erős mintajelszó elemzése", check: () => state.passwordStrong === true}
+    ]
+  },
+  {
+    id: "py",
+    title: "Python: az első sor",
+    story: "A műhely akkor hisz a programnak, ha az értelmező tényleg lefuttatta.",
+    desc: "Futtasd a példát a böngészős Python-értelmezővel.",
+    reward: 40,
+    objective: "A kimenet tartalmazza: Helló",
+    steps: [
+      {id: "run", text: "Sikeres futás, a kimenetben szerepel: Helló", check: () => !!(state.pythonLast && state.pythonLast.ok && String(state.pythonLast.stdout).includes("Helló"))}
+    ]
+  }
+];
+
+const lessons = [
+  {id: "where", title: "Hol vagyok?", text: "Állj a /home/player mappában, és futtasd a pwd parancsot.", hint: "cd /home/player, majd pwd.", reward: 15, check: () => state.vfs && state.vfs.cwd === "/home/player" && state.commandLog.includes("pwd")},
+  {id: "folder", title: "Új mappa", text: "Hozd létre a /home/player/jegyzetek mappát.", hint: "mkdir jegyzetek vagy mkdir /home/player/jegyzetek.", reward: 20, check: () => vfsKind("/home/player/jegyzetek") === "dir"},
+  {id: "file", title: "Új fájl", text: "Legyen egy hello.txt a /home/player mappában.", hint: "touch /home/player/hello.txt", reward: 20, check: () => vfsKind("/home/player/hello.txt") === "file"},
+  {id: "copy", title: "Másolat", text: "Másold a readme.txt fájlt backup.txt néven a /home/player mappába.", hint: "cp readme.txt backup.txt", reward: 20, check: () => vfsKind("/home/player/backup.txt") === "file"},
+  {id: "pyhello", title: "print", text: "A Python műhelyben futtass programot, amely kiírja: Helló", hint: "Nyisd meg a Helló példát, és nyomd meg a futtatást.", reward: 25, check: () => !!(state.pythonLast && state.pythonLast.ok && String(state.pythonLast.stdout).includes("Helló"))}
+];
+
+const achievementDefs = [
+  {id: "boot", title: "Beléptél", desc: "Megnyitottad a gyakorlóasztalt.", reward: 0, check: () => true},
+  {id: "shell", title: "Első parancs", desc: "Lefuttattál egy terminálparancsot.", reward: 10, check: () => state.commandHistory.length > 0 || state.commandLog.length > 0},
+  {id: "builder", title: "Építő", desc: "Létrehoztál mappát vagy fájlt.", reward: 10, check: () => state.commandLog.includes("mkdir") || state.commandLog.includes("touch")},
+  {id: "reader", title: "Olvasó", desc: "Kiírattad egy fájl tartalmát.", reward: 10, check: () => state.commandLog.includes("cat")},
+  {id: "archivist", title: "Rendszerező", desc: "Másoltál vagy átneveztél.", reward: 10, check: () => state.commandLog.includes("cp") || state.commandLog.includes("mv")},
+  {id: "student", title: "Tanuló", desc: "Teljesítettél egy leckét.", reward: 10, check: () => Object.keys(state.lessonDone).length > 0},
+  {id: "interpreter", title: "Értelmező", desc: "A Python-értelmező lefuttatott egy programot.", reward: 15, check: () => !!(state.pythonLast && state.pythonLast.ok)},
+  {id: "ranked", title: "Második szint", desc: "Elérted a 2. szintet.", reward: 0, check: () => state.level >= 2}
 ];
 
 const appNames = {
@@ -27,28 +112,319 @@ const appNames = {
   password: "JELSZÓLABOR",
   python: "PYTHON MŰHELY",
   missions: "KÜLDETÉSKÖZPONT",
+  lessons: "LECKÉK",
+  profile: "PROFIL",
   about: "NÉVJEGY"
 };
 
-const FILE_TEXT = {
-  "/home/player/readme.txt": "Üdv a HACKER LIFE laborban!\nItt biztonságosan, saját szimulált rendszereken tanulhatsz.",
-  "/home/player/notes.txt": "Jegyzet: először értsd meg a rendszert, csak utána teszteld.",
-  "/home/player/lab/": "Mappa. A labor eszközei a Hálózati labor alkalmazásban vannak. Itt nincs végrehajtható fájl."
-};
+const README_TEXT = "Üdv a HACKER LIFE laborban!\nItt biztonságosan, saját szimulált rendszereken tanulhatsz.";
+const NOTES_TEXT = "Jegyzet: először értsd meg a rendszert, csak utána teszteld.";
+const LAB_TEXT = "A lab mappa a szimulált hálózati leckék jegyzete. Itt nincs futtatható program.";
+
+const PY_EXAMPLES = [
+  {id: "hello", title: "Helló", code: "name = \"hacker\"\nprint(\"Helló,\", name)\n"},
+  {id: "list", title: "Lista", code: "nums = [1, 2, 3]\nprint(sum(nums))\n"},
+  {id: "fn", title: "Függvény", code: "def greet(name):\n    return \"Helló, \" + name\nprint(greet(\"player\"))\n"}
+];
+
+const VFS_LIMIT = 300;
+const FILE_LIMIT = 64000;
+let granting = false;
+let pyodidePromise = null;
 
 const commandHelp = `Elérhető parancsok:
-  help       - parancsok listája
-  pwd        - aktuális mappa
-  ls         - fájlok listázása
-  whoami     - játékos profilja
-  date       - virtuális rendszeridő
-  cat <fájl> - mintafájl tartalma
-  clear      - terminál törlése
-  scan       - SZIMULÁLT laborhálózat vizsgálata
-  missions   - küldetések listája
-  hint       - tipp az első küldetéshez
+  help            - parancsok listája
+  pwd             - aktuális mappa
+  ls [útvonal]    - fájlok listázása
+  cd [útvonal]    - mappaváltás
+  mkdir <útvonal> - mappa létrehozása
+  touch <útvonal> - üres fájl létrehozása
+  cat <fájl>      - fájl tartalma
+  cp <forrás> <cél> - másolás
+  mv <forrás> <cél> - áthelyezés vagy átnevezés
+  rm [-r] <útvonal> - törlés a virtuális lemezen
+  history         - begépelt parancsok
+  whoami          - játékos profilja
+  date            - virtuális rendszeridő
+  clear           - terminál törlése
+  scan            - SZIMULÁLT laborhálózat szövege
+  missions        - küldetések listája
+  hint            - tipp az első küldetéshez
 
-A terminál csak a játék saját virtuális fájlrendszerét és laborját éri el.`;
+A terminál csak a játék memóriájában lévő fájlrendszert éri. A ~ a /home/player helye.`;
+
+function defaultVfs() {
+  return {
+    cwd: "/home/player",
+    root: {
+      type: "dir",
+      children: {
+        home: {type: "dir", children: {
+          player: {type: "dir", children: {
+            "readme.txt": {type: "file", content: README_TEXT},
+            "notes.txt": {type: "file", content: NOTES_TEXT},
+            lab: {type: "dir", children: {
+              "jegyzet.txt": {type: "file", content: LAB_TEXT}
+            }}
+          }}
+        }}
+      }
+    }
+  };
+}
+
+function validName(name) {
+  return typeof name === "string" && name.length > 0 && name.length <= 64 && name !== "." && name !== ".." && !/[\/\\\0]/.test(name);
+}
+
+function sanitizeNode(node, depth) {
+  if (!node || typeof node !== "object" || depth > 12) return null;
+  if (node.type === "file") return {type: "file", content: String(node.content || "").slice(0, FILE_LIMIT)};
+  if (node.type !== "dir") return null;
+  const children = {};
+  const src = node.children && typeof node.children === "object" ? node.children : {};
+  Object.keys(src).forEach((name) => {
+    if (!validName(name)) return;
+    const child = sanitizeNode(src[name], depth + 1);
+    if (child) children[name] = child;
+  });
+  return {type: "dir", children};
+}
+
+function ensureVfs() {
+  const clean = state.vfs && sanitizeNode(state.vfs.root, 0);
+  const cwd = state.vfs && typeof state.vfs.cwd === "string" ? state.vfs.cwd : "/home/player";
+  if (!clean) state.vfs = defaultVfs();
+  else state.vfs = {cwd: "/home/player", root: clean};
+  const resolved = resolvePath(cwd);
+  if (resolved && vfsKind(resolved) === "dir") state.vfs.cwd = resolved;
+  syncPathList();
+}
+
+function countNodes(node) {
+  if (!node) return 0;
+  if (node.type === "file") return 1;
+  return 1 + Object.values(node.children).reduce((sum, child) => sum + countNodes(child), 0);
+}
+
+function resolvePath(input) {
+  let raw = input == null || input === "" ? state.vfs.cwd : String(input);
+  if (raw.startsWith("~")) raw = "/home/player" + raw.slice(1);
+  const base = raw.startsWith("/") ? raw : state.vfs.cwd.replace(/\/$/, "") + "/" + raw;
+  const parts = [];
+  for (const part of base.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      parts.pop();
+      continue;
+    }
+    if (!validName(part)) return null;
+    parts.push(part);
+  }
+  return "/" + parts.join("/");
+}
+
+function vfsNode(path) {
+  const resolved = resolvePath(path);
+  if (resolved == null) return null;
+  if (resolved === "/") return state.vfs.root;
+  let node = state.vfs.root;
+  for (const part of resolved.split("/").filter(Boolean)) {
+    if (!node || node.type !== "dir" || !node.children[part]) return null;
+    node = node.children[part];
+  }
+  return node;
+}
+
+function vfsKind(path) {
+  const node = vfsNode(path);
+  return node ? node.type : "";
+}
+
+function parentOf(path) {
+  const resolved = resolvePath(path);
+  if (!resolved || resolved === "/") return null;
+  const parts = resolved.split("/").filter(Boolean);
+  const name = parts.pop();
+  return {parentPath: "/" + parts.join("/"), name, resolved};
+}
+
+function vfsFail(message) {
+  return {ok: false, error: message};
+}
+
+function vfsOk(value) {
+  return {ok: true, value};
+}
+
+function rememberCommand(name) {
+  if (!state.commandLog.includes(name)) state.commandLog.push(name);
+  if (state.commandLog.length > 200) state.commandLog.splice(0, state.commandLog.length - 200);
+}
+
+function syncPathList() {
+  const acc = [];
+  function walk(node, path) {
+    if (node.type === "dir") {
+      if (path) acc.push(path + "/");
+      Object.keys(node.children).sort((a, b) => a.localeCompare(b, "hu")).forEach((name) => walk(node.children[name], path + "/" + name));
+    } else if (path) acc.push(path);
+  }
+  walk(state.vfs.root, "");
+  state.files = acc;
+}
+
+function listDir(path) {
+  const node = vfsNode(path || state.vfs.cwd);
+  if (!node) return vfsFail("Nincs ilyen útvonal.");
+  if (node.type !== "dir") return vfsFail("Ez fájl, nem mappa.");
+  const names = Object.keys(node.children).sort((a, b) => {
+    const dirDelta = (node.children[a].type === "dir" ? 0 : 1) - (node.children[b].type === "dir" ? 0 : 1);
+    return dirDelta || a.localeCompare(b, "hu");
+  });
+  return vfsOk(names.map((name) => name + (node.children[name].type === "dir" ? "/" : "")).join("  ") || "(üres mappa)");
+}
+
+function changeDir(path) {
+  const resolved = resolvePath(path || "/home/player");
+  if (!resolved) return vfsFail("Érvénytelen útvonal.");
+  const node = vfsNode(resolved);
+  if (!node) return vfsFail("Nincs ilyen mappa.");
+  if (node.type !== "dir") return vfsFail("Ez fájl, nem mappa.");
+  state.vfs.cwd = resolved;
+  return vfsOk(resolved);
+}
+
+function makeDir(path) {
+  const place = parentOf(path);
+  if (!place) return vfsFail("Itt nem hozhatsz létre mappát.");
+  const parent = vfsNode(place.parentPath);
+  if (!parent || parent.type !== "dir") return vfsFail("A szülőmappa nem létezik.");
+  if (parent.children[place.name]) return vfsFail("Már létezik: " + place.resolved);
+  if (countNodes(state.vfs.root) >= VFS_LIMIT) return vfsFail("A virtuális lemez megtelt.");
+  parent.children[place.name] = {type: "dir", children: {}};
+  syncPathList();
+  return vfsOk(place.resolved);
+}
+
+function makeFile(path) {
+  const place = parentOf(path);
+  if (!place) return vfsFail("Itt nem hozhatsz létre fájlt.");
+  const parent = vfsNode(place.parentPath);
+  if (!parent || parent.type !== "dir") return vfsFail("A szülőmappa nem létezik.");
+  const existing = parent.children[place.name];
+  if (existing && existing.type === "dir") return vfsFail("Ez mappa, nem fájl.");
+  if (!existing) {
+    if (countNodes(state.vfs.root) >= VFS_LIMIT) return vfsFail("A virtuális lemez megtelt.");
+    parent.children[place.name] = {type: "file", content: ""};
+    syncPathList();
+  }
+  return vfsOk(place.resolved);
+}
+
+function readFile(path) {
+  const node = vfsNode(path);
+  if (!node) return vfsFail("A fájl nem található.");
+  if (node.type !== "file") return vfsFail("Ez mappa. Használd: ls");
+  return vfsOk(node.content);
+}
+
+function writeFile(path, content) {
+  const made = makeFile(path);
+  if (!made.ok) return made;
+  const node = vfsNode(made.value);
+  node.content = String(content || "").slice(0, FILE_LIMIT);
+  return vfsOk(made.value);
+}
+
+function cloneNode(node) {
+  return sanitizeNode(JSON.parse(JSON.stringify(node)), 0);
+}
+
+function destination(sourcePath, destPath) {
+  const source = parentOf(sourcePath);
+  const destNode = vfsNode(destPath);
+  if (destNode && destNode.type === "dir") {
+    return parentOf(resolvePath(destPath).replace(/\/$/, "") + "/" + source.name);
+  }
+  return parentOf(destPath);
+}
+
+function insideSource(sourcePath, destPath) {
+  const source = resolvePath(sourcePath);
+  const dest = resolvePath(destPath);
+  return !!source && !!dest && (dest === source || dest.startsWith(source + "/"));
+}
+
+function copyPath(sourcePath, destPath) {
+  const sourceNode = vfsNode(sourcePath);
+  if (!sourceNode) return vfsFail("A forrás nem található.");
+  if (insideSource(sourcePath, destPath)) return vfsFail("A cél a forráson belül van.");
+  const place = destination(sourcePath, destPath);
+  if (!place) return vfsFail("Érvénytelen cél.");
+  if (place.resolved === resolvePath(sourcePath)) return vfsFail("A forrás és a cél ugyanaz.");
+  const parent = vfsNode(place.parentPath);
+  if (!parent || parent.type !== "dir") return vfsFail("A cél mappája nem létezik.");
+  const copy = cloneNode(sourceNode);
+  if (!copy) return vfsFail("A másolat nem készült el.");
+  if (countNodes(state.vfs.root) + countNodes(copy) > VFS_LIMIT) return vfsFail("A virtuális lemez megtelt.");
+  parent.children[place.name] = copy;
+  syncPathList();
+  return vfsOk(place.resolved);
+}
+
+function movePath(sourcePath, destPath) {
+  const from = parentOf(sourcePath);
+  if (!from) return vfsFail("Ezt az útvonalat nem lehet áthelyezni.");
+  if (["/", "/home", "/home/player"].includes(from.resolved)) return vfsFail("A gyakorló gyökérmappái a helyükön maradnak.");
+  const copied = copyPath(sourcePath, destPath);
+  if (!copied.ok) return copied;
+  const parent = vfsNode(from.parentPath);
+  delete parent.children[from.name];
+  if (state.vfs.cwd === from.resolved || state.vfs.cwd.startsWith(from.resolved + "/")) state.vfs.cwd = "/home/player";
+  syncPathList();
+  return copied;
+}
+
+function removePath(path, recursive) {
+  const place = parentOf(path);
+  if (!place) return vfsFail("Ezt az útvonalat nem lehet törölni.");
+  if (["/", "/home", "/home/player"].includes(place.resolved)) return vfsFail("A gyakorló gyökérmappái megmaradnak.");
+  const parent = vfsNode(place.parentPath);
+  const node = parent && parent.children[place.name];
+  if (!node) return vfsFail("Nincs ilyen útvonal.");
+  if (node.type === "dir" && !recursive && Object.keys(node.children).length) return vfsFail("A mappa nem üres. Használd: rm -r");
+  delete parent.children[place.name];
+  if (state.vfs.cwd === place.resolved || state.vfs.cwd.startsWith(place.resolved + "/")) state.vfs.cwd = "/home/player";
+  syncPathList();
+  return vfsOk(place.resolved);
+}
+
+function shellPrompt() {
+  const cwd = state.vfs.cwd;
+  let shown = cwd;
+  if (cwd === "/home/player") shown = "~";
+  else if (cwd.startsWith("/home/player/")) shown = "~" + cwd.slice("/home/player".length);
+  return "player@hackerlife:" + shown + "$";
+}
+
+function tokenize(line) {
+  const out = [];
+  let cur = "";
+  let quote = "";
+  for (const ch of line) {
+    if (quote) {
+      if (ch === quote) quote = "";
+      else cur += ch;
+    } else if (ch === "\"" || ch === "'") quote = ch;
+    else if (/\s/.test(ch)) {
+      if (cur) out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
 
 const BANNER = [
   {text: "HACKER LIFE TERMINAL v0.2.0", cls: "system"},
@@ -72,6 +448,8 @@ function icon(app) {
     password: "i-password",
     python: "i-python",
     missions: "i-missions",
+    lessons: "i-lessons",
+    profile: "i-profile",
     about: "i-about"
   }[app] || "i-about";
   return `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -107,6 +485,26 @@ function load() {
         .map((line) => ({text: line.text, cls: typeof line.cls === "string" ? line.cls : ""}));
     }
     if (data.layout && typeof data.layout === "object") state.layout = data.layout;
+    if (data.vfs && typeof data.vfs === "object") state.vfs = data.vfs;
+    if (Array.isArray(data.commandLog)) state.commandLog = data.commandLog.filter((item) => typeof item === "string").slice(-200);
+    if (data.lessonDone && typeof data.lessonDone === "object") state.lessonDone = data.lessonDone;
+    if (Array.isArray(data.achievements)) state.achievements = data.achievements.filter((item) => typeof item === "string");
+    if (data.pythonLast && typeof data.pythonLast === "object") {
+      state.pythonLast = {
+        ok: !!data.pythonLast.ok,
+        stdout: String(data.pythonLast.stdout || "").slice(0, 4000),
+        stderr: String(data.pythonLast.stderr || "").slice(0, 2000),
+        error: String(data.pythonLast.error || "").slice(0, 2000)
+      };
+    }
+    state.passwordStrong = !!data.passwordStrong;
+    if (Array.isArray(data.commandHistory)) {
+      typedHistory.splice(0, typedHistory.length);
+      data.commandHistory.filter((item) => typeof item === "string").slice(-80).forEach((item) => typedHistory.push(item));
+      state.commandHistory = typedHistory.slice();
+      typedAt = typedHistory.length;
+    }
+    ensureVfs();
   } catch (e) {}
 }
 
@@ -148,6 +546,7 @@ function addXP(amount) {
     }
   }
   save({silent: true});
+  grantAchievements();
 }
 
 function updateStats() {
@@ -168,6 +567,53 @@ function complete(id) {
   toast("Küldetés teljesítve! +" + (mission ? mission.reward : 0) + " XP");
   refreshIfOpen("missions");
   refreshIfOpen("about");
+  refreshIfOpen("profile");
+}
+
+function gradeLesson(lesson) {
+  if (!lesson || state.lessonDone[lesson.id] || !lesson.check()) return false;
+  state.lessonDone[lesson.id] = true;
+  addXP(lesson.reward);
+  toast("Lecke kész: " + lesson.title);
+  refreshIfOpen("lessons");
+  refreshIfOpen("profile");
+  return true;
+}
+
+function gradeMission(mission) {
+  if (!mission || isDone(mission.id)) return;
+  if (!mission.steps.every((step) => step.check())) {
+    refreshIfOpen("missions");
+    return;
+  }
+  complete(mission.id);
+}
+
+function gradeAll() {
+  lessons.forEach(gradeLesson);
+  missions.forEach(gradeMission);
+  grantAchievements();
+}
+
+function grantAchievements() {
+  if (granting) return;
+  granting = true;
+  try {
+    let changed = false;
+    achievementDefs.forEach((item) => {
+      if (state.achievements.includes(item.id) || !item.check()) return;
+      state.achievements.push(item.id);
+      changed = true;
+      toast("Jelvény: " + item.title);
+      if (item.reward > 0) addXP(item.reward);
+    });
+    if (changed) {
+      refreshIfOpen("profile");
+      save({silent: true});
+    }
+  } finally {
+    granting = false;
+  }
 }
 
 function isDone(id) { return state.completed.includes(id); }
@@ -190,37 +636,82 @@ function pushTerm(text, cls = "") {
   out.scrollTop = out.scrollHeight;
 }
 
+function report(result) {
+  if (result.ok) pushTerm(result.value == null ? "" : String(result.value), "success");
+  else pushTerm(result.error, "error");
+  return result.ok;
+}
+
 function runCommand(raw) {
-  const cmd = raw.trim();
+  const cmd = String(raw || "").trim();
   if (!cmd) return;
   typedHistory.push(cmd);
+  if (typedHistory.length > 80) typedHistory.splice(0, typedHistory.length - 80);
+  state.commandHistory = typedHistory.slice();
   typedAt = typedHistory.length;
-  pushTerm("player@hackerlife:~$ " + cmd, "system");
-  const parts = cmd.split(/\s+/);
-  const base = parts[0].toLowerCase();
+  pushTerm(shellPrompt() + " " + cmd, "system");
+  if (/[|&;<>`]/.test(cmd) || /\$\(/.test(cmd)) {
+    pushTerm("A gyakorló terminál egyszerre egy parancsot futtat, és nem éri el a géped héját.", "error");
+    return;
+  }
+  const parts = tokenize(cmd);
+  const base = (parts[0] || "").toLowerCase();
+  const args = parts.slice(1);
+  const known = ["help", "pwd", "ls", "cd", "mkdir", "touch", "cat", "cp", "mv", "rm", "history", "whoami", "date", "clear", "scan", "missions", "hint"];
+  if (!known.includes(base)) {
+    pushTerm("Ismeretlen parancs: " + base + ". Írd be: help", "error");
+    return;
+  }
+  rememberCommand(base);
+  let changed = false;
   switch (base) {
     case "help":
       pushTerm(commandHelp);
-      complete("cli");
       break;
     case "pwd":
-      pushTerm("/home/player");
-      complete("cli");
+      pushTerm(state.vfs.cwd);
       break;
     case "ls":
-      pushTerm("readme.txt   notes.txt   lab/");
-      complete("cli");
+      report(listDir(args[0] || state.vfs.cwd));
+      break;
+    case "cd":
+      changed = report(changeDir(args[0] || "~"));
+      break;
+    case "mkdir":
+      if (!args[0]) pushTerm("Használat: mkdir <útvonal>", "error");
+      else changed = report(makeDir(args[0]));
+      break;
+    case "touch":
+      if (!args[0]) pushTerm("Használat: touch <útvonal>", "error");
+      else changed = report(makeFile(args[0]));
+      break;
+    case "cat":
+      if (!args[0]) pushTerm("Használat: cat <fájl>", "error");
+      else report(readFile(args[0]));
+      break;
+    case "cp":
+      if (args.length < 2) pushTerm("Használat: cp <forrás> <cél>", "error");
+      else changed = report(copyPath(args[0], args[1]));
+      break;
+    case "mv":
+      if (args.length < 2) pushTerm("Használat: mv <forrás> <cél>", "error");
+      else changed = report(movePath(args[0], args[1]));
+      break;
+    case "rm": {
+      const recursive = args.some((arg) => arg === "-r" || arg === "-rf" || arg === "-fr");
+      const target = args.find((arg) => !arg.startsWith("-"));
+      if (!target) pushTerm("Használat: rm [-r] <útvonal>", "error");
+      else changed = report(removePath(target, recursive));
+      break;
+    }
+    case "history":
+      pushTerm(state.commandHistory.map((line, index) => String(index + 1).padStart(3, " ") + "  " + line).join("\n"));
       break;
     case "whoami":
-      pushTerm("player — kezdő biztonsági kutató");
+      pushTerm("player — kezdő biztonsági kutató · szint " + state.level);
       break;
     case "date":
       pushTerm(new Date().toLocaleString("hu-HU"));
-      break;
-    case "cat":
-      if (parts[1] === "readme.txt") pushTerm(FILE_TEXT["/home/player/readme.txt"]);
-      else if (parts[1] === "notes.txt") pushTerm(FILE_TEXT["/home/player/notes.txt"]);
-      else pushTerm("A fájl nem található. Próbáld: cat readme.txt");
       break;
     case "clear":
       state.terminalHistory = [];
@@ -233,24 +724,28 @@ function runCommand(raw) {
       pushTerm("LAB SCAN: 192.0.2.10  [TRAINING SERVER]  STATUS: ONLINE", "success");
       pushTerm("LAB SCAN: 192.0.2.20  [TEST CLIENT]     STATUS: ONLINE", "success");
       pushTerm("Ez előre elkészített szimuláció; külső hálózatot nem vizsgál.");
-      complete("net");
       break;
     case "missions":
-      pushTerm(missions.map((m, i) => (i + 1) + ". " + m.title + (isDone(m.id) ? " [KÉSZ]" : "")).join("\n"));
+      pushTerm(missions.map((mission, index) => (index + 1) + ". " + mission.title + (isDone(mission.id) ? " [KÉSZ]" : "")).join("\n"));
       break;
     case "hint":
       pushTerm("Tipp: írd be sorban: pwd, ls, help. Ezek a parancsok a virtuális gépen futnak.", "success");
       break;
     default:
-      pushTerm("Ismeretlen parancs: " + base + ". Írd be: help", "error");
+      break;
   }
+  const prompt = $("#termPrompt");
+  if (prompt) prompt.textContent = shellPrompt();
+  if (changed && !filesDirty()) refreshIfOpen("files");
+  gradeAll();
+  save({silent: true});
 }
 
 function terminalApp() {
-  return `<div class="terminal-app"><div class="panel"><div class="panel-title">▸ VIRTUÁLIS LINUX TERMINÁL</div><div class="muted">Gyakorló gép: hl-training-01 · Felhasználó: player · Hozzáférés: helyi szimuláció</div></div>
+  return `<div class="terminal-app"><div class="panel"><div class="panel-title">▸ VIRTUÁLIS LINUX TERMINÁL</div><div class="muted">Gyakorló gép: hl-training-01 · Felhasználó: player · A fájlok csak a játék memóriájában vannak</div></div>
   <div class="terminal-screen" id="terminalOutput"></div>
-  <form class="terminal-form" id="terminalForm"><span class="prompt">player@hackerlife:~$</span><input id="terminalInput" autocomplete="off" spellcheck="false" aria-label="Terminál parancs"><button class="action-button" type="submit">FUTTAT</button></form>
-  <div class="hint">Tanulási tipp: a <b>pwd</b> megmutatja, hol vagy a fájlrendszerben; az <b>ls</b> kilistázza a mappában található elemeket.</div></div>`;
+  <form class="terminal-form" id="terminalForm"><span class="prompt" id="termPrompt">player@hackerlife:~$</span><input id="terminalInput" autocomplete="off" spellcheck="false" aria-label="Terminál parancs"><button class="action-button" type="submit">FUTTAT</button></form>
+  <div class="hint">A <b>pwd</b> a helyed, az <b>ls</b> a mappa tartalma, a <b>cd</b> visz máshová. Semmi nem a saját gépedről jön.</div></div>`;
 }
 
 function hydrateTerminal(root) {
@@ -264,22 +759,36 @@ function hydrateTerminal(root) {
     out.appendChild(node);
   });
   out.scrollTop = out.scrollHeight;
+  const prompt = root.querySelector("#termPrompt");
+  if (prompt) prompt.textContent = shellPrompt();
 }
 
 function filesApp() {
-  const rows = state.files.map((file) => {
-    const mark = file.endsWith("/") ? "▰" : "▤";
-    return `<button type="button" class="file-row" data-file="${escapeHtml(file)}"><span class="cyan">${mark} ${escapeHtml(file)}</span><span class="muted">HELYI LAB</span></button>`;
-  }).join("");
-  return `<div class="panel"><div class="panel-title">▤ HOME / PLAYER</div><div class="muted">A játék virtuális fájlrendszere. Semmi nem a saját gépedről jön.</div></div>
+  const cwd = state.vfs.cwd;
+  const node = vfsNode(cwd);
+  const names = node && node.type === "dir" ? Object.keys(node.children).sort((a, b) => a.localeCompare(b, "hu")) : [];
+  const rows = [`<button type="button" class="file-row" data-dir=".."><span class="cyan">..</span><span class="muted">FEL</span></button>`]
+    .concat(names.map((name) => {
+      const child = node.children[name];
+      const path = (cwd === "/" ? "" : cwd) + "/" + name;
+      if (child.type === "dir") return `<button type="button" class="file-row" data-dir="${escapeHtml(path)}"><span class="cyan">▰ ${escapeHtml(name)}/</span><span class="muted">MAPPA</span></button>`;
+      return `<button type="button" class="file-row" data-edit="${escapeHtml(path)}"><span>▤ ${escapeHtml(name)}</span><span class="muted">FÁJL</span></button>`;
+    })).join("");
+  const openPath = vfsKind(state.openFile) === "file" ? state.openFile : "";
+  const openNode = openPath ? vfsNode(openPath) : null;
+  return `<div class="panel"><div class="panel-title">▤ ${escapeHtml(cwd)}</div><div class="muted">Virtuális fájlkezelő. Az írás csak a játék memóriájába kerül.</div></div>
   <div class="file-layout"><div class="data-list">${rows}</div>
-  <div class="panel"><div class="panel-title">ELŐNÉZET</div><p id="filePreview" style="font-size:18px;line-height:1.45;margin:0">Üdv a HACKER LIFE világában! Ez a fájlrendszer csak a játék memóriájában létezik. Itt kísérletezhetsz anélkül, hogy a valódi számítógéped fájljait módosítanád.</p></div></div>`;
+  <div class="panel"><div class="panel-title">${openPath ? escapeHtml(openPath) : "SZÖVEG"}</div>
+  <textarea class="field file-editor" id="fileEditor" spellcheck="false" ${openPath ? "" : "disabled"}>${openNode ? escapeHtml(openNode.content) : ""}</textarea>
+  <div class="action-row"><button type="button" class="action-button primary" id="fileSave" ${openPath ? "" : "disabled"}>FÁJL ÍRÁSA</button></div>
+  <div class="action-row"><input class="field" id="newName" placeholder="uj-nev" aria-label="Új név"><button type="button" class="action-button" id="newFile">TOUCH</button><button type="button" class="action-button" id="newDir">MKDIR</button></div>
+  <p id="fileMessage" class="hint">Válassz egy fájlt a szerkesztéshez, vagy hozz létre újat.</p></div></div>`;
 }
 
 function networkApp() {
   return `<div class="panel"><div class="panel-title">⌘ HÁLÓZATI LABOR</div><p class="muted">A vizsgálat kizárólag előre definiált, dokumentációs célú tesztcímeket használ. Nem küld hálózati csomagokat.</p>
   <div class="grid-two net-map" id="netMap"><div class="pixel-card"><div class="muted">TRAINING SERVER</div><div class="big-stat">192.0.2.10</div><span class="green">● ONLINE (SZIMULÁLT)</span></div><div class="pixel-card"><div class="muted">TEST CLIENT</div><div class="big-stat">192.0.2.20</div><span class="green">● ONLINE (SZIMULÁLT)</span></div></div>
-  <div class="action-row"><button type="button" class="action-button primary" id="scanButton">SZIMULÁLT VIZSGÁLAT INDÍTÁSA</button></div><div id="scanResult" class="hint">A vizsgálat eredménye itt jelenik meg.</div></div>
+  <div class="action-row"><button type="button" class="action-button primary" id="scanButton">SZIMULÁLT VIZSGÁLAT INDÍTÁSA</button></div><div id="scanResult" class="hint">A vizsgálat eredménye itt jelenik meg. A küldetés a terminál scan parancsát kéri, a gomb önmagában nem teljesít.</div></div>
   <div class="panel"><div class="panel-title">TANULJ MEG EGY FOGALMAT</div><b class="cyan">IP-cím</b><p class="muted">Az IP-cím egy hálózati eszköz logikai címe. A 192.0.2.0/24 tartományt dokumentációs példákhoz tartják fenn, ezért jól használható oktatási mintákban.</p></div>`;
 }
 
@@ -292,27 +801,52 @@ function passwordApp() {
 }
 
 function pythonApp() {
-  return `<div class="panel"><div class="panel-title">Py PYTHON MŰHELY</div><p class="muted">Első oktató példa. Ez a prototípus a kódot bemutató szimulációt futtatja, nem valódi Python-interpreter.</p>
-  <label class="field-wrap">PÉLDAKÓD<textarea class="field" id="pythonCode" spellcheck="false">name = "hacker"
-print("Hello,", name)
-print("A tanulás biztonságos laborban kezdődik!")</textarea></label>
-  <div class="action-row"><button type="button" class="action-button primary" id="pythonRun">PÉLDA FUTTATÁSA</button></div><div class="panel-title">KIMENET</div><pre class="terminal-screen" id="pythonOutput" style="min-height:90px;flex:0">A futtatás eredménye itt jelenik meg.</pre></div>
-  <div class="hint">A műhely csak az előre megírt bemutató sorokat ismeri fel. Nem futtat tetszőleges Python-kódot.</div>`;
+  const buttons = PY_EXAMPLES.map((example) => `<button type="button" class="action-button" data-example="${example.id}">${escapeHtml(example.title)}</button>`).join("");
+  const starter = PY_EXAMPLES[0].code;
+  return `<div class="panel"><div class="panel-title">Py PYTHON MŰHELY</div><p class="muted">A kód a böngészőbe töltött Pyodide értelmezőben fut. Ha az értelmező nem érhető el, hibaüzenet jelenik meg, és a program nem fut le.</p>
+  <div class="action-row">${buttons}</div>
+  <label class="field-wrap">PÉLDAKÓD, SZERKESZTHETŐ<textarea class="field" id="pythonCode" spellcheck="false">${escapeHtml(starter)}</textarea></label>
+  <div class="action-row"><button type="button" class="action-button primary" id="pythonRun">FUTTATÁS</button></div>
+  <p id="pythonStatus" class="muted">Az értelmező még nincs betöltve.</p>
+  <div class="panel-title">KIMENET</div><pre class="terminal-screen" id="pythonOutput" style="min-height:90px;flex:0"></pre>
+  <div class="hint">A műhely elutasítja a hálózati és folyamatkezelő hívásokat. A print kimenete az értelmezőtől jön, nem egy előre írt szövegből.</div>`;
 }
 
 function missionsApp() {
+  const doneCount = state.completed.filter((id) => missions.some((mission) => mission.id === id)).length;
   const cards = missions.map((mission, index) => {
     const done = isDone(mission.id);
-    return `<article class="mission"><h3>${String(index + 1).padStart(2, "0")} / ${escapeHtml(mission.title)} ${done ? "<span class='done-mark'>✓</span>" : ""}</h3><p>${escapeHtml(mission.desc)}</p><small>${escapeHtml(mission.objective)} · Jutalom: ${mission.reward} XP</small><div class="action-row"><button type="button" class="action-button" data-hint="${mission.id}" ${done ? "disabled" : ""}>${done ? "TELJESÍTVE" : "FELADAT MEGNYITÁSA"}</button></div></article>`;
+    const steps = mission.steps.map((step) => `<li class="${done || step.check() ? "done" : ""}">${done || step.check() ? "✓" : "○"} ${escapeHtml(step.text)}</li>`).join("");
+    return `<article class="mission"><h3>${String(index + 1).padStart(2, "0")} / ${escapeHtml(mission.title)} ${done ? "<span class='done-mark'>✓</span>" : ""}</h3><p>${escapeHtml(mission.story)}</p><p>${escapeHtml(mission.desc)}</p><ul class="step-list">${steps}</ul><small>${escapeHtml(mission.objective)} · Jutalom: ${mission.reward} XP</small><div class="action-row"><button type="button" class="action-button" data-hint="${mission.id}" ${done ? "disabled" : ""}>${done ? "TELJESÍTVE" : "HELYSZÍN MEGNYITÁSA"}</button></div></article>`;
   }).join("");
-  return `<div class="panel"><div class="panel-title">✦ KÜLDETÉSKÖZPONT</div><div class="muted">Tanulj, teljesíts feladatokat, szerezz XP-t. A küldetések fokozatosan nehezednek.</div><div class="progress"><span style="width:${missions.length ? (state.completed.filter((id) => missions.some((m) => m.id === id)).length / missions.length) * 100 : 0}%"></span></div><div class="muted">${state.completed.filter((id) => missions.some((m) => m.id === id)).length} / ${missions.length} küldetés teljesítve</div></div>${cards}`;
+  return `<div class="panel"><div class="panel-title">✦ KÜLDETÉSKÖZPONT</div><div class="muted">A lépések a virtuális gép állapotát nézik. Egy gomb megnyomása önmagában nem zárja a feladatot.</div><div class="progress"><span style="width:${missions.length ? (doneCount / missions.length) * 100 : 0}%"></span></div><div class="muted">${doneCount} / ${missions.length} küldetés teljesítve</div></div>${cards}`;
+}
+
+function lessonsApp() {
+  const cards = lessons.map((lesson) => {
+    const done = !!state.lessonDone[lesson.id];
+    return `<article class="mission"><h3>${escapeHtml(lesson.title)} ${done ? "<span class='done-mark'>✓</span>" : ""}</h3><p>${escapeHtml(lesson.text)}</p><small>Jutalom: ${lesson.reward} XP</small><div class="action-row"><button type="button" class="action-button" data-lesson="${lesson.id}">ELLENŐRZÉS</button></div></article>`;
+  }).join("");
+  return `<div class="panel"><div class="panel-title">LECKÉK</div><div class="muted">Az ellenőrzés a virtuális fájlrendszert vagy a Python kimenetét nézi. Ha a feltétel nem igaz, a lecke nyitva marad.</div></div>${cards}<p id="lessonResult" class="hint">Futtasd a feladatot a terminálban vagy a Python műhelyben, aztán ellenőrizd.</p>`;
+}
+
+function profileApp() {
+  const need = state.level * 100;
+  const badges = achievementDefs.map((item) => {
+    const owned = state.achievements.includes(item.id);
+    return `<article class="badge ${owned ? "" : "locked"}"><h3>${owned ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
+  }).join("");
+  const lessonCount = Object.keys(state.lessonDone).length;
+  return `<div class="panel"><div class="panel-title">JÁTÉKOS</div><div class="big-stat">LVL ${state.level}</div><p class="muted">${state.xp} / ${need} XP · ${lessonCount} / ${lessons.length} lecke · ${state.completed.length} küldetés</p><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div></div>
+  <div class="action-row"><button type="button" class="action-button primary" id="profileSave">MENTÉS</button><button type="button" class="action-button" id="profileRestore">VISSZATÖLTÉS</button></div>
+  <div class="panel"><div class="panel-title">JELVÉNYEK</div>${badges}</div>`;
 }
 
 function aboutApp() {
   const need = state.level * 100;
-  return `<div class="panel"><div class="panel-title">HL NÉVJEGY</div><div class="big-stat">HACKER LIFE</div><p class="muted">Pixel-artos, offline gyakorlóasztal. Szint: ${state.level} · ${state.xp} / ${need} XP</p></div>
-  <div class="panel"><div class="panel-title">BIZTONSÁGI HATÁR</div><p class="muted">A terminál nem futtat operációs rendszer-parancsot. A hálózati vizsgálat előre rögzített, dokumentációs címeket mutat, csomagot nem küld. A Python műhely nem interpreter. A jelszómező tartalma nem hagyja el a böngészőt.</p></div>
-  <div class="hint">A MENTÉS gomb és a Ctrl+S vagy Cmd+S a játékállást ebben a böngészőben tárolja. Az ablakokat a címsoránál fogva húzhatod, a sarkánál fogva méretezheted.</div>`;
+  return `<div class="panel"><div class="panel-title">HL NÉVJEGY</div><div class="big-stat">HACKER LIFE</div><p class="muted">Pixel-artos gyakorlóasztal. Szint: ${state.level} · ${state.xp} / ${need} XP</p></div>
+  <div class="panel"><div class="panel-title">BIZTONSÁGI HATÁR</div><p class="muted">A terminál a játék virtuális fájlrendszerét használja, operációs rendszer-parancsot nem futtat. A hálózati vizsgálat előre rögzített, dokumentációs címeket mutat, csomagot nem küld. A Python a böngészőben fut, és a hálózati vagy folyamatkezelő hívásokat elutasítja. A jelszómező tartalma nem hagyja el a böngészőt.</p></div>
+  <div class="hint">A MENTÉS gomb, a profil VISSZATÖLTÉS gombja és a Ctrl+S vagy Cmd+S ezt a böngészőt használja. Az ablakok húzhatók és méretezhetők.</div>`;
 }
 
 const renderers = {
@@ -322,6 +856,8 @@ const renderers = {
   password: passwordApp,
   python: pythonApp,
   missions: missionsApp,
+  lessons: lessonsApp,
+  profile: profileApp,
   about: aboutApp
 };
 
@@ -381,6 +917,7 @@ function rememberFrame(win) {
 }
 
 function captureLayout() {
+  if (!Object.keys(windows).length) return;
   const layout = {};
   Object.entries(windows).forEach(([app, win]) => {
     let frame = null;
@@ -684,8 +1221,7 @@ function bindAppEvents(root) {
     map?.classList.add("scanning");
     setTimeout(() => map?.classList.remove("scanning"), 700);
     const result = root.querySelector("#scanResult");
-    if (result) result.textContent = "Vizsgálat kész: 2 szimulált eszköz található. A 192.0.2.10 oktatószerver, a 192.0.2.20 tesztkliens. Valós hálózati forgalom nem történt.";
-    complete("net");
+    if (result) result.textContent = "Vizsgálat kész: 2 szimulált eszköz található. A 192.0.2.10 oktatószerver, a 192.0.2.20 tesztkliens. Valós hálózati forgalom nem történt. A küldetés a terminál scan parancsát kéri.";
   });
   root.querySelector("#passwordCheck")?.addEventListener("click", () => {
     const value = root.querySelector("#passwordInput").value;
@@ -706,36 +1242,180 @@ function bindAppEvents(root) {
       meter.dataset.score = value.length ? String(score) : "0";
       meter.querySelectorAll("i").forEach((bar, index) => bar.classList.toggle("on", value.length > 0 && index < score));
     }
-    if (value.length >= 12 && score >= 3) complete("pass");
+    state.passwordStrong = value.length >= 12 && score >= 3;
+    gradeAll();
   });
-  root.querySelector("#pythonRun")?.addEventListener("click", () => {
-    const code = root.querySelector("#pythonCode").value;
-    const name = (code.match(/name\s*=\s*["']([^"']*)["']/) || [])[1] || "hacker";
-    const lines = [];
-    if (code.includes('print("Hello,"') || code.includes("print('Hello,'")) lines.push("Hello, " + name);
-    if (code.includes("tanulás biztonságos laborban")) lines.push("A tanulás biztonságos laborban kezdődik!");
-    root.querySelector("#pythonOutput").textContent = lines.length
-      ? lines.join("\n")
-      : "A bemutató futtató csak az előre elkészített példát értelmezi. Próbáld visszaállítani az eredeti mintát.";
-    if (lines.length) complete("py");
-  });
-  root.querySelectorAll("[data-file]").forEach((row) => {
-    row.addEventListener("click", () => {
-      const key = row.dataset.file;
-      const preview = root.querySelector("#filePreview");
-      if (preview) preview.textContent = FILE_TEXT[key] || FILE_TEXT["/home/player/readme.txt"];
-      root.querySelectorAll("[data-file]").forEach((item) => item.classList.toggle("selected", item === row));
+  root.querySelectorAll("[data-example]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const example = PY_EXAMPLES.find((item) => item.id === button.dataset.example);
+      const field = root.querySelector("#pythonCode");
+      if (example && field) field.value = example.code;
     });
   });
+  root.querySelector("#pythonRun")?.addEventListener("click", async () => {
+    const button = root.querySelector("#pythonRun");
+    const status = root.querySelector("#pythonStatus");
+    const output = root.querySelector("#pythonOutput");
+    const code = root.querySelector("#pythonCode").value;
+    if (button) button.disabled = true;
+    if (status) status.textContent = "Python értelmező betöltése, aztán futtatás…";
+    if (output) output.textContent = "";
+    const result = await executePython(code);
+    state.pythonLast = {
+      ok: !!result.ok,
+      stdout: String(result.stdout || "").slice(0, 4000),
+      stderr: String(result.stderr || "").slice(0, 2000),
+      error: String(result.error || "").slice(0, 2000)
+    };
+    if (output) {
+      output.textContent = result.ok
+        ? (result.stdout || "(nincs kimenet)")
+        : [result.error, result.stderr, result.stdout].filter(Boolean).join("\n");
+    }
+    if (status) status.textContent = result.ok ? "A program lefutott az értelmezőben." : "A program nem futott le.";
+    if (button) button.disabled = false;
+    gradeAll();
+    save({silent: true});
+  });
+  root.querySelectorAll("[data-dir]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const result = changeDir(row.dataset.dir);
+      const message = root.querySelector("#fileMessage");
+      if (!result.ok && message) message.textContent = result.error;
+      if (result.ok) refreshIfOpen("files");
+      gradeAll();
+      save({silent: true});
+    });
+  });
+  root.querySelectorAll("[data-edit]").forEach((row) => {
+    row.addEventListener("click", () => {
+      state.openFile = row.dataset.edit;
+      refreshIfOpen("files");
+    });
+  });
+  root.querySelector("#fileSave")?.addEventListener("click", () => {
+    const editor = root.querySelector("#fileEditor");
+    const message = root.querySelector("#fileMessage");
+    const result = writeFile(state.openFile, editor ? editor.value : "");
+    if (message) message.textContent = result.ok ? "A virtuális fájl frissült." : result.error;
+    gradeAll();
+    save({silent: true});
+  });
+  root.querySelector("#newFile")?.addEventListener("click", () => {
+    const name = root.querySelector("#newName").value.trim();
+    const message = root.querySelector("#fileMessage");
+    const result = name ? makeFile(name) : vfsFail("Adj meg egy nevet.");
+    if (message) message.textContent = result.ok ? "Fájl kész: " + result.value : result.error;
+    if (result.ok) {
+      state.openFile = result.value;
+      rememberCommand("touch");
+    }
+    refreshIfOpen("files");
+    gradeAll();
+    save({silent: true});
+  });
+  root.querySelector("#newDir")?.addEventListener("click", () => {
+    const name = root.querySelector("#newName").value.trim();
+    const message = root.querySelector("#fileMessage");
+    const result = name ? makeDir(name) : vfsFail("Adj meg egy nevet.");
+    if (result.ok) rememberCommand("mkdir");
+    if (message) message.textContent = result.ok ? "Mappa kész: " + result.value : result.error;
+    refreshIfOpen("files");
+    gradeAll();
+    save({silent: true});
+  });
+  root.querySelectorAll("[data-lesson]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const lesson = lessons.find((item) => item.id === button.dataset.lesson);
+      if (!lesson) return;
+      const passed = lesson.check();
+      if (passed) gradeLesson(lesson);
+      const message = document.querySelector("#lessonResult");
+      if (message) message.textContent = passed ? "Teljesül: " + lesson.title : "Még nem. " + lesson.hint;
+    });
+  });
+  root.querySelector("#profileSave")?.addEventListener("click", () => save());
+  root.querySelector("#profileRestore")?.addEventListener("click", () => restoreFromSave());
   root.querySelectorAll("[data-hint]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.dataset.hint;
-      const app = {cli: "terminal", net: "network", pass: "password", py: "python"}[id];
+      const app = {cli: "terminal", notebook: "files", net: "terminal", pass: "password", py: "python"}[id];
       const mission = missions.find((item) => item.id === id);
       if (app) openApp(app);
       if (mission) toast(mission.objective);
     });
   });
+}
+
+function filesDirty() {
+  const editor = document.querySelector("#fileEditor");
+  if (!editor || !state.openFile) return false;
+  const node = vfsNode(state.openFile);
+  return !!node && node.type === "file" && editor.value !== node.content;
+}
+
+function restoreFromSave() {
+  if (!localStorage.getItem("hackerLifeSave")) {
+    toast("Nincs mentett játékállás.");
+    return;
+  }
+  load();
+  ensureVfs();
+  updateStats();
+  Object.keys(windows).forEach((app) => fillWindow(windows[app], app));
+  toast("Játékállás visszatöltve.");
+}
+
+const PY_BLOCK = /\b(subprocess|socket|urllib|requests|http\.client|ctypes|webbrowser|pyodide)\b|\bos\.system\b|\bfetch\s*\(/i;
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`) && typeof window.loadPyodide === "function") {
+      resolve();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("load"));
+    document.head.appendChild(script);
+  });
+}
+
+function loadPyodideRuntime() {
+  if (!pyodidePromise) {
+    pyodidePromise = (async () => {
+      await loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
+      if (typeof window.loadPyodide !== "function") throw new Error("missing");
+      return window.loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"});
+    })().catch((error) => {
+      pyodidePromise = null;
+      throw error;
+    });
+  }
+  return pyodidePromise;
+}
+
+async function executePython(code) {
+  if (PY_BLOCK.test(code)) {
+    return {ok: false, stdout: "", stderr: "", error: "Ez a műhely nem kapcsolódik más gépekhez, és nem indít rendszerprogramot."};
+  }
+  let py;
+  try {
+    py = await loadPyodideRuntime();
+  } catch (error) {
+    return {ok: false, stdout: "", stderr: "", error: "A Python értelmező nem töltődött be. A kód nem futott le. Ellenőrizd a kapcsolatot, majd próbáld újra."};
+  }
+  let stdout = "";
+  let stderr = "";
+  try {
+    py.setStdout({batched: (text) => { stdout += text; }});
+    py.setStderr({batched: (text) => { stderr += text; }});
+    await py.runPythonAsync(code);
+    return {ok: true, stdout, stderr, error: ""};
+  } catch (error) {
+    return {ok: false, stdout, stderr, error: String(error && error.message ? error.message : error)};
+  }
 }
 
 function closeMenus() {
@@ -819,6 +1499,7 @@ document.body.addEventListener("click", (event) => {
 
 $("#saveButton").addEventListener("click", () => save());
 $("#saveMenu").addEventListener("click", () => { closeMenus(); save(); });
+$("#restoreMenu").addEventListener("click", () => { closeMenus(); restoreFromSave(); });
 $("#aboutButton").addEventListener("click", () => openApp("about"));
 $("#startAbout").addEventListener("click", () => openApp("about"));
 $("#bootSkip").addEventListener("click", dismissBoot);
@@ -862,7 +1543,9 @@ function fitWindowsToViewport() {
 window.addEventListener("resize", fitWindowsToViewport);
 
 load();
+ensureVfs();
 updateStats();
+grantAchievements();
 setInterval(tick, 1000);
 (function whenReady(tries) {
   const host = $("#windowLayer");
