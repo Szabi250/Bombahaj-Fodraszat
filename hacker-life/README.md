@@ -4,10 +4,11 @@ Pixel-artos, sötét cyberpunk asztal. Offline böngészős kiberbiztonsági tan
 
 ## Indítás
 
-1. Nyisd meg a `hacker-life` mappát.
-2. Nyisd meg az `index.html` fájlt a böngészőben, vagy egy helyi statikus szerverrel.
-3. A belépő képernyő a BELÉPÉS gombbal átugorható.
-4. A játékállás a MENTÉS gombbal (vagy Ctrl+S / Cmd+S) a böngésző LocalStorage tárhelyére kerül. Szintlépéskor a mentés magától is lefut.
+Windows: dupla kattintás a `HACKER-LIFE.bat` fájlra. A parancsfájl a mellette lévő `index.html`-t nyitja meg az alapértelmezett böngészőben. Nem telepít semmit, nem indít szervert, és nem futtat hálózati eszközt.
+
+Más rendszeren nyisd meg az `index.html` fájlt a böngészőben, vagy egy helyi statikus szerverrel.
+
+A belépő képernyő a BELÉPÉS gombbal átugorható. A játékállás a MENTÉS gombbal (vagy Ctrl+S / Cmd+S) a böngésző LocalStorage tárhelyére kerül. Szintlépéskor a mentés magától is lefut.
 
 A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet nem töltődik be, a böngésző monospace betűje lép a helyére.
 
