@@ -25,7 +25,7 @@ A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet ne
 - Akadémia: városos küldetéstérkép, profil, XP, napi kérdés és navigáció. Az archívum a helyszínre kattintva nyílik. A zárt terem a feltételét mutatja, indító gomb nélkül
 - Archív belépő: végigjátszható történet a virtuális fájlon és egy játékban rajzolt belső oldalon. Három tipp van, mindegyik 15 XP-t levon
 - Profil: XP, szint, jelvények, mentés és visszatöltés
-- Python műhely: szerkeszthető példák, Pyodide a böngészőben. Ha nem töltődik be, hibaüzenet jelenik meg, a kód nem fut le
+- Python műhely: szerkeszthető példák, Pyodide a böngészőben. Betöltésjelző látszik, a Futtatás csak kész értelmezővel él. CDN- vagy hálózati hiba esetén a kód nem fut le
 - Kizárólag szimulált hálózati labor
 - Helyben kiértékelt jelszóerősség-minta
 - Küldetések, XP, szintek és mentés. A zárt termek kártyák, nincs rajtuk üres gomb

@@ -936,11 +936,13 @@ function passwordApp() {
 function pythonApp() {
   const buttons = PY_EXAMPLES.map((example) => `<button type="button" class="action-button" data-example="${example.id}">${escapeHtml(example.title)}</button>`).join("");
   const starter = PY_EXAMPLES[0].code;
-  return `<div class="panel"><div class="panel-title">Py PYTHON MŰHELY</div><p class="muted">A kód a böngészőbe töltött Pyodide értelmezőben fut. Ha az értelmező nem érhető el, hibaüzenet jelenik meg, és a program nem fut le.</p>
+  const ready = pyState === "ready";
+  return `<div class="panel"><div class="panel-title">Py PYTHON MŰHELY</div><p class="muted">A kód a böngészőbe töltött Pyodide értelmezőben fut. A Futtatás csak akkor él, ha az értelmező betöltött. Ha a CDN vagy a hálózat hibázik, a program nem fut le.</p>
   <div class="action-row">${buttons}</div>
   <label class="field-wrap">PÉLDAKÓD, SZERKESZTHETŐ<textarea class="field" id="pythonCode" spellcheck="false">${escapeHtml(starter)}</textarea></label>
-  <div class="action-row"><button type="button" class="action-button primary" id="pythonRun">FUTTATÁS</button></div>
-  <p id="pythonStatus" class="muted">Az értelmező még nincs betöltve.</p>
+  <div class="action-row"><button type="button" class="action-button primary" id="pythonRun" ${ready ? "" : "disabled"}>FUTTATÁS</button><button type="button" class="action-button" id="pythonRetry" ${pyState === "error" ? "" : "hidden"}>ÚJRAPRÓBÁLÁS</button></div>
+  <p id="pythonStatus" class="muted" data-state="${pyState}">${escapeHtml(pythonStatusText())}</p>
+  <div id="pythonLoader" class="python-loader" ${pyState === "loading" ? "" : "hidden"}><span></span></div>
   <div class="panel-title">KIMENET</div><pre class="terminal-screen" id="pythonOutput" style="min-height:90px;flex:0"></pre>
   <div class="hint">A műhely elutasítja a hálózati és folyamatkezelő hívásokat. A print kimenete az értelmezőtől jön, nem egy előre írt szövegből.</div>`;
 }
@@ -1609,14 +1611,22 @@ function bindAppEvents(root) {
       if (example && field) field.value = example.code;
     });
   });
+  root.querySelector("#pythonRetry")?.addEventListener("click", () => {
+    pyodidePromise = null;
+    pyState = "idle";
+    pyError = "";
+    loadPyodideRuntime().catch(() => {});
+  });
   root.querySelector("#pythonRun")?.addEventListener("click", async () => {
+    if (pyState !== "ready") return;
     const button = root.querySelector("#pythonRun");
-    const status = root.querySelector("#pythonStatus");
     const output = root.querySelector("#pythonOutput");
-    const code = root.querySelector("#pythonCode").value;
-    if (button) button.disabled = true;
-    if (status) status.textContent = "Python értelmező betöltése, aztán futtatás…";
+    const code = root.querySelector("#pythonCode") ? root.querySelector("#pythonCode").value : "";
+    pyRunning = true;
+    paintPythonChrome();
     if (output) output.textContent = "";
+    const status = root.querySelector("#pythonStatus");
+    if (status) status.textContent = "Futtatás a betöltött értelmezőben…";
     const result = await executePython(code);
     state.pythonLast = {
       ok: !!result.ok,
@@ -1624,16 +1634,26 @@ function bindAppEvents(root) {
       stderr: String(result.stderr || "").slice(0, 2000),
       error: String(result.error || "").slice(0, 2000)
     };
-    if (output) {
-      output.textContent = result.ok
+    const liveOutput = document.querySelector("#pythonOutput");
+    if (liveOutput) {
+      liveOutput.textContent = result.ok
         ? (result.stdout || "(nincs kimenet)")
         : [result.error, result.stderr, result.stdout].filter(Boolean).join("\n");
     }
-    if (status) status.textContent = result.ok ? "A program lefutott az értelmezőben." : "A program nem futott le.";
-    if (button) button.disabled = false;
+    pyRunning = false;
+    paintPythonChrome();
+    const liveStatus = document.querySelector("#pythonStatus");
+    if (liveStatus && pyState === "ready") {
+      liveStatus.textContent = result.blocked
+        ? "A műhely elutasította a kódot. Nem futott le."
+        : result.ok
+          ? "A program lefutott az értelmezőben."
+          : "A Python hibát jelzett. A kimenet alább látszik.";
+    }
     gradeAll();
     save({silent: true});
   });
+  if (root.querySelector("#pythonRun") && pyState !== "ready") loadPyodideRuntime().catch(() => {});
   root.querySelectorAll("[data-dir]").forEach((row) => {
     row.addEventListener("click", () => {
       const result = changeDir(row.dataset.dir);
@@ -1834,44 +1854,95 @@ function restoreFromSave() {
 }
 
 const PY_BLOCK = /\b(subprocess|socket|urllib|requests|http\.client|ctypes|webbrowser|pyodide)\b|\bos\.system\b|\bfetch\s*\(/i;
+const PYODIDE_SRC = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+const PYODIDE_INDEX = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+let pyState = "idle";
+let pyError = "";
+let pyRunning = false;
+
+function pythonStatusText() {
+  if (pyState === "loading") return "A Python értelmező betöltése a cdn.jsdelivr.net címről…";
+  if (pyState === "ready") return "A Python értelmező kész. A Futtatás a begépelt kódot futtatja.";
+  if (pyState === "error") return pyError;
+  return "A Python értelmező még nincs betöltve.";
+}
+
+function paintPythonChrome() {
+  const status = document.querySelector("#pythonStatus");
+  const button = document.querySelector("#pythonRun");
+  const retry = document.querySelector("#pythonRetry");
+  const loader = document.querySelector("#pythonLoader");
+  if (status && !(pyRunning && pyState === "ready")) {
+    status.dataset.state = pyState;
+    status.textContent = pythonStatusText();
+  }
+  if (button) button.disabled = pyState !== "ready" || pyRunning;
+  if (retry) retry.hidden = pyState !== "error";
+  if (loader) loader.hidden = pyState !== "loading";
+}
+
+function explainPyodide(error) {
+  const message = String(error && error.message ? error.message : error).slice(0, 280);
+  if (message === "cdn" || /failed to fetch|networkerror|network error|load failed/i.test(message)) {
+    return "A Python értelmező nem tölthető le a cdn.jsdelivr.net címről. Ez hálózati vagy CDN-hiba, a kód nem futott le.";
+  }
+  if (message === "api") {
+    return "A Pyodide szkript lejött, de a loadPyodide függvény hiányzik belőle. A CDN-es fájl nem a várt értelmező, a kód nem futott le.";
+  }
+  return "A Python értelmező inicializálása meghiúsult: " + message + ". Gyakori ok a cdn.jsdelivr.net elérése vagy a hálózat. A kód nem futott le.";
+}
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`) && typeof window.loadPyodide === "function") {
+    if (typeof window.loadPyodide === "function") {
       resolve();
       return;
     }
+    document.querySelectorAll(`script[src="${src}"]`).forEach((node) => node.remove());
     const script = document.createElement("script");
     script.src = src;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("load"));
+    script.async = true;
+    script.onload = () => {
+      if (typeof window.loadPyodide === "function") resolve();
+      else reject(new Error("api"));
+    };
+    script.onerror = () => reject(new Error("cdn"));
     document.head.appendChild(script);
   });
 }
 
 function loadPyodideRuntime() {
-  if (!pyodidePromise) {
-    pyodidePromise = (async () => {
-      await loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
-      if (typeof window.loadPyodide !== "function") throw new Error("missing");
-      return window.loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"});
-    })().catch((error) => {
-      pyodidePromise = null;
-      throw error;
-    });
-  }
+  if (pyodidePromise) return pyodidePromise;
+  pyState = "loading";
+  pyError = "";
+  paintPythonChrome();
+  pyodidePromise = (async () => {
+    await loadScript(PYODIDE_SRC);
+    if (typeof window.loadPyodide !== "function") throw new Error("api");
+    return window.loadPyodide({indexURL: PYODIDE_INDEX});
+  })().then((py) => {
+    pyState = "ready";
+    paintPythonChrome();
+    return py;
+  }).catch((error) => {
+    pyodidePromise = null;
+    pyState = "error";
+    pyError = explainPyodide(error);
+    paintPythonChrome();
+    throw error;
+  });
   return pyodidePromise;
 }
 
 async function executePython(code) {
   if (PY_BLOCK.test(code)) {
-    return {ok: false, stdout: "", stderr: "", error: "Ez a műhely nem kapcsolódik más gépekhez, és nem indít rendszerprogramot."};
+    return {ok: false, blocked: true, stdout: "", stderr: "", error: "Ez a műhely nem kapcsolódik más gépekhez, és nem indít rendszerprogramot."};
   }
   let py;
   try {
     py = await loadPyodideRuntime();
   } catch (error) {
-    return {ok: false, stdout: "", stderr: "", error: "A Python értelmező nem töltődött be. A kód nem futott le. Ellenőrizd a kapcsolatot, majd próbáld újra."};
+    return {ok: false, stdout: "", stderr: "", error: pyError || explainPyodide(error)};
   }
   let stdout = "";
   let stderr = "";

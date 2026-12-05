@@ -745,6 +745,9 @@ body.interacting, body.interacting * { user-select: none !important; }
 .fake-page h3 { margin: 0 0 6px; color: var(--amber); font-size: 18px; font-weight: 400; }
 .fake-page p { margin: 0 0 4px; }
 .hint-block { margin-bottom: 8px; }
+.python-loader { height: 8px; margin: 6px 0 10px; border: 2px solid #2b4655; background: #071018; overflow: hidden; }
+.python-loader span { display: block; height: 100%; width: 35%; background: var(--cyan); animation: python-scan 1s steps(5) infinite; }
+@keyframes python-scan { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
 .field-wrap { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; color: var(--muted); font-size: 16px; }
 .field { background: #071018; border: 2px solid #294454; padding: 8px; color: var(--text); }
 textarea.field { min-height: 150px; resize: vertical; line-height: 1.45; width: 100%; }
