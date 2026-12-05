@@ -108,14 +108,14 @@ const missions = [
 ];
 
 const ROOMS = [
-  {id: "archive", title: "Archív belépő", difficulty: "Kezdő", story: "Egy kitalált archívum éjszakai kódja. A felek a virtuális lemezen és egy belső lapon vannak."},
-  {id: "forgotten", title: "Forgotten Server", difficulty: "Könnyű", story: "Egy leállított gyakorlószerver naplója. A feladat még nincs megnyitva."},
-  {id: "corporate", title: "Corporate Secrets", difficulty: "Közepes", story: "Egy kitalált iroda belső jegyzetei. A feladat még nincs megnyitva."},
-  {id: "underground", title: "Underground Base", difficulty: "Közepes", story: "A gyakorlóalagút térképe. A feladat még nincs megnyitva."},
-  {id: "outpost", title: "Network Outpost", difficulty: "Nehéz", story: "Egy kitalált őrszem csomópont. A feladat még nincs megnyitva."},
-  {id: "vault", title: "Digital Vault", difficulty: "Nehéz", story: "Egy kitalált széf. A feladat még nincs megnyitva."},
-  {id: "ghost", title: "Ghost Protocol", difficulty: "Nehéz", story: "Egy kitalált protokoll naplója. A feladat még nincs megnyitva."},
-  {id: "research", title: "Secret Research Facility", difficulty: "Nehéz", story: "A kutatólabor a sor végén. A feladat még nincs megnyitva."}
+  {id: "archive", title: "Archív belépő", difficulty: "Kezdő", story: "Egy kitalált archívum éjszakai kódja. A felek a virtuális lemezen és egy belső lapon vannak.", art: "assets/loc-archive.jpg"},
+  {id: "forgotten", title: "Forgotten Server", difficulty: "Könnyű", story: "Egy leállított gyakorlószerver naplója. A feladat még nincs megnyitva.", art: "assets/loc-forgotten.jpg"},
+  {id: "corporate", title: "Corporate Secrets", difficulty: "Közepes", story: "Egy kitalált iroda belső jegyzetei. A feladat még nincs megnyitva.", art: "assets/loc-corporate.jpg"},
+  {id: "underground", title: "Underground Base", difficulty: "Közepes", story: "A gyakorlóalagút térképe. A feladat még nincs megnyitva.", art: "assets/loc-base.jpg"},
+  {id: "outpost", title: "Network Outpost", difficulty: "Nehéz", story: "Egy kitalált őrszem csomópont. A feladat még nincs megnyitva.", art: "assets/loc-outpost.jpg"},
+  {id: "vault", title: "Digital Vault", difficulty: "Nehéz", story: "Egy kitalált széf. A feladat még nincs megnyitva.", art: "assets/loc-vault.jpg"},
+  {id: "ghost", title: "Ghost Protocol", difficulty: "Nehéz", story: "Egy kitalált protokoll naplója. A feladat még nincs megnyitva.", art: "assets/loc-ghost.jpg"},
+  {id: "research", title: "Secret Research Facility", difficulty: "Nehéz", story: "A kutatólabor a sor végén. A feladat még nincs megnyitva.", art: "assets/loc-research.jpg"}
 ];
 
 const ARCHIVE_HINTS = [
@@ -523,6 +523,7 @@ const BANNER = [
 
 const windows = {};
 let academyView = "home";
+let academyPick = "archive";
 let zCounter = 5;
 let cascade = 0;
 const typedHistory = [];
@@ -987,6 +988,29 @@ function roomLockText(room) {
   return "Zárva. A feladat még nincs megnyitva.";
 }
 
+function roomOpen(room) {
+  const index = ROOMS.findIndex((item) => item.id === room.id);
+  if (index < 0) return false;
+  if (room.id !== "archive") return false;
+  return true;
+}
+
+function dailyRemain() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Budapest",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const pick = (type) => Number(parts.find((part) => part.type === type).value);
+  const left = 24 * 3600 - (pick("hour") * 3600 + pick("minute") * 60 + pick("second"));
+  const hh = String(Math.floor(left / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  return hh + ":" + mm + ":" + ss;
+}
+
 function academyHome() {
   const need = state.level * 100;
   const storyDone = ROOMS.filter((room) => isDone(room.id)).length;
@@ -994,23 +1018,77 @@ function academyHome() {
   const practiceDone = practice.filter((mission) => isDone(mission.id)).length;
   const daily = dailyChallenge();
   const dailyReady = state.dailyDate === todayKey();
-  const practiceCards = practice.map((mission) => {
-    const done = isDone(mission.id);
-    return `<article class="room-card"><h3>${done ? "✓ " : ""}${escapeHtml(mission.title)}</h3><p>${escapeHtml(mission.story)}</p><small>${mission.reward} XP</small>${done ? "" : `<div class="action-row"><button type="button" class="action-button" data-practice="${mission.id}">HELYSZÍN</button></div>`}</article>`;
+  const owned = achievementDefs.filter((item) => state.achievements.includes(item.id));
+  if (!ROOMS.some((room) => room.id === academyPick)) academyPick = "archive";
+  const picked = ROOMS.find((room) => room.id === academyPick) || ROOMS[0];
+  const pickedMission = missions.find((mission) => mission.id === picked.id);
+  const pickedDone = isDone(picked.id);
+  const pickedLocked = !roomOpen(picked);
+  const nodes = ROOMS.map((room, index) => {
+    const done = isDone(room.id);
+    const locked = !roomOpen(room);
+    const stateLabel = done ? "Teljesítve" : locked ? "Zárva" : (missionReward(missions.find((mission) => mission.id === room.id) || {id: room.id, reward: 0}) + " XP");
+    return `<button type="button" class="map-node${locked ? " locked" : ""}${done ? " done" : ""}${room.id === picked.id ? " selected" : ""}" data-room="${room.id}" aria-pressed="${room.id === picked.id}">
+      <img src="${room.art}" alt="">
+      <span class="map-copy"><span class="map-index">${String(index + 1).padStart(2, "0")} ${escapeHtml(room.title)}</span><span class="map-state">${done ? "✓ " : ""}${escapeHtml(stateLabel)}</span></span>
+    </button>`;
   }).join("");
-  const archive = missions.find((mission) => mission.id === "archive");
-  const archiveCard = `<article class="room-card"><h3>${isDone("archive") ? "✓ " : ""}${escapeHtml(archive.title)}</h3><p>${escapeHtml(archive.story)}</p><small>${escapeHtml(archive.difficulty)} · most ${missionReward(archive)} XP</small><div class="action-row"><button type="button" class="action-button primary" data-academy="case">${isDone("archive") ? "MEGOLDÁS" : "MEGNYITÁS"}</button></div></article>`;
-  const locked = ROOMS.filter((room) => room.id !== "archive").map((room) => `<article class="room-card locked"><h3>○ ${escapeHtml(room.title)}</h3><p>${escapeHtml(room.story)}</p><small>${escapeHtml(room.difficulty)} · ${escapeHtml(roomLockText(room))}</small></article>`).join("");
-  const badges = achievementDefs.map((item) => {
-    const owned = state.achievements.includes(item.id);
-    return `<article class="badge ${owned ? "" : "locked"}"><h3>${owned ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
+  const goals = pickedMission
+    ? `<ul class="step-list">${pickedMission.steps.map((step) => `<li class="${pickedDone || step.check() ? "done" : ""}">${pickedDone || step.check() ? "✓" : "○"} ${escapeHtml(step.text)}</li>`).join("")}</ul>`
+    : "";
+  const action = roomOpen(picked)
+    ? `<button type="button" class="action-button primary" data-academy="case">${pickedDone ? "MEGOLDÁS" : "MEGNYITÁS"}</button>`
+    : `<p class="lock-note">${escapeHtml(roomLockText(picked))}</p>`;
+  const rewardLine = pickedMission ? picked.difficulty + " · jutalom most " + missionReward(pickedMission) + " XP" : picked.difficulty;
+  const practiceHtml = practice.map((mission) => {
+    if (isDone(mission.id)) return `<span class="practice-chip done">✓ ${escapeHtml(mission.title)}</span>`;
+    return `<button type="button" class="action-button" data-practice="${mission.id}">${escapeHtml(mission.title)}</button>`;
   }).join("");
-  return `<div class="panel academy-head"><div><div class="panel-title">AKADÉMIA</div><div class="rank-chip">${escapeHtml(rankName())}</div><p class="muted">player · szint ${state.level}</p></div><div><div class="big-stat">${state.xp} / ${need}</div><p class="muted">XP a következő szintig</p><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div></div></div>
-  <div class="panel"><div class="panel-title">HALADÁS</div><p class="muted">Történet: ${storyDone} / ${ROOMS.length} terem · Gyakorlat: ${practiceDone} / ${practice.length}</p><div class="progress"><span style="width:${(storyDone / ROOMS.length) * 100}%"></span></div></div>
-  <div class="panel"><div class="panel-title">NAPI KIHÍVÁS</div><p>${escapeHtml(daily.q)}</p>${dailyReady ? `<p class="hint">Mai feladat kész. ${escapeHtml(daily.why)}</p>` : `<form class="action-row" id="dailyForm"><input class="field" id="dailyAnswer" autocomplete="off" aria-label="Napi válasz" placeholder="Válasz"><button class="action-button primary" type="submit">ELLENŐRZÉS</button></form><p id="dailyResult" class="hint">A válasz csak akkor számít, ha stimmel. A gomb önmagában nem zárja a napot.</p>`}</div>
-  <div class="panel"><div class="panel-title">ELÉRHETŐ</div><div class="room-grid">${archiveCard}${practiceCards}</div></div>
-  <div class="panel"><div class="panel-title">ZÁRT TERMEK</div><div class="room-grid">${locked}</div></div>
-  <div class="panel"><div class="panel-title">JELVÉNYEK</div>${badges}</div>`;
+  const badges = (owned.length ? owned : achievementDefs.slice(0, 3)).slice(-4).reverse().map((item) => {
+    const has = state.achievements.includes(item.id);
+    return `<article class="badge ${has ? "" : "locked"}"><h3>${has ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
+  }).join("");
+  const dailyBlock = dailyReady
+    ? `<p class="hint">Mai feladat kész. ${escapeHtml(daily.why)}</p>`
+    : `<form class="daily-form" id="dailyForm"><input class="field" id="dailyAnswer" autocomplete="off" aria-label="Napi válasz" placeholder="Válasz"><button class="action-button primary" type="submit">ELLENŐRZÉS</button></form><p id="dailyResult" class="hint">A válasz csak akkor számít, ha stimmel.</p>`;
+  return `<div class="academy-dash">
+    <header class="dash-top">
+      <div class="greet-chip"><span class="greet-mark">✓</span><span><b>Üdv, player!</b><small>${dailyReady ? "A napi kérdés megvan." : "Készen állsz a napi kérdésre?"}</small></span></div>
+      <div class="level-chip"><span class="rank-chip">${escapeHtml(rankName())}</span><span>Szint ${state.level}</span><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div><span>${state.xp} / ${need} XP</span></div>
+      <div class="story-chip">Történet ${storyDone} / ${ROOMS.length}</div>
+    </header>
+    <section class="mission-map" aria-label="Küldetések térképe">
+      <img class="map-bg" src="assets/map-city.jpg" alt="">
+      <div class="map-scan" aria-hidden="true"></div>
+      <div class="map-head"><span>KÜLDETÉSEK TÉRKÉPE</span><small>Válassz helyszínt. A zárt terem nem nyílik meg.</small></div>
+      <div class="map-nodes">${nodes}</div>
+    </section>
+    <aside class="dash-side">
+      <section class="side-card">
+        <div class="panel-title">JÁTÉKOS</div>
+        <div class="profile-row"><img src="assets/portrait-hacker.jpg" alt=""><div><b>player</b><p class="muted">${escapeHtml(rankName())} · szint ${state.level}</p><p class="muted">${state.xp} / ${need} XP</p></div></div>
+        <p class="muted">Küldetés ${state.completed.length} · gyakorlat ${practiceDone} / ${practice.length} · jelvény ${owned.length}</p>
+      </section>
+      <section class="side-card">
+        <div class="daily-head"><div class="panel-title">NAPI KIHÍVÁS</div><span id="dailyClock">${dailyRemain()}</span></div>
+        <p>${escapeHtml(daily.q)}</p>
+        ${dailyBlock}
+        <p class="muted">+20 XP</p>
+      </section>
+      <section class="side-card"><div class="panel-title">JELVÉNYEK</div>${badges}</section>
+    </aside>
+    <section class="dash-detail">
+      <img src="${picked.id === "archive" ? "assets/detail-archive.jpg" : picked.art}" alt="">
+      <div>
+        <div class="detail-title"><span>${String(ROOMS.indexOf(picked) + 1).padStart(2, "0")} ${escapeHtml(picked.title)}</span>${pickedDone ? `<span class="done-pill">Teljesítve</span>` : pickedLocked ? `<span class="lock-pill">Zárva</span>` : ""}</div>
+        <p>${escapeHtml(pickedMission ? pickedMission.story : picked.story)}</p>
+        <p class="muted">${escapeHtml(rewardLine)}</p>
+        ${goals}
+        <div class="practice-row"><span class="muted">Gyakorlat</span>${practiceHtml}</div>
+      </div>
+      <div class="detail-action">${action}</div>
+    </section>
+  </div>`;
 }
 
 function academyCase() {
@@ -1026,12 +1104,12 @@ function academyCase() {
   const explanation = done
     ? `<div class="panel"><div class="panel-title">MAGYARÁZAT</div><p>A cat a játék memóriájában lévő fájlt olvasta. A böngészősáv csak egy előre megírt lapot rajzolt ki, hálózati kérés nélkül. A kód két darabja szándékosan külön volt, hogy mindkét forrást megnézd. ${flags.some(Boolean) ? "A megnyitott tippek csökkentették a jutalmat, a magyarázat megmarad." : "Tipp nélkül a teljes jutalom járt."}</p><p class="muted">Kapott jutalom: ${missionReward(mission)} XP.</p></div>`
     : "";
-  return `<div class="action-row"><button type="button" class="action-button" data-academy="home">VISSZA AZ AKADÉMIÁRA</button></div>
+  return `<div class="academy-case"><div class="case-hero"><img src="assets/detail-archive.jpg" alt=""><div><button type="button" class="action-button" data-academy="home">VISSZA A TÉRKÉPRE</button><div class="panel-title">${escapeHtml(mission.title)}</div><p class="muted">${escapeHtml(mission.difficulty)} · jutalom most ${missionReward(mission)} XP</p></div></div>
   <div class="panel"><div class="panel-title">${escapeHtml(mission.title)}</div><p>${escapeHtml(mission.story)}</p><p class="muted">${escapeHtml(mission.difficulty)} nehézség · jutalom most ${missionReward(mission)} XP. Minden megnyitott tipp 15 XP-t levon, a legkisebb jutalom 15 XP.</p><ul class="step-list">${steps}</ul></div>
   <div class="panel"><div class="panel-title">JÁTÉK BÖNGÉSZŐ</div><p class="muted">A cím csak ezt a lapot választja ki. Innen nem nyílik külső webhely.</p><form class="fake-browser" id="labForm"><div class="fake-bar"><input class="field" id="labAddress" value="${escapeHtml(state.casePage)}" autocomplete="off" spellcheck="false" aria-label="Belső cím" placeholder="archive.lab" ${done ? "disabled" : ""}><button class="action-button primary" type="submit" ${done ? "disabled" : ""}>MEGNYITÁS</button></div>${pageHtml}</form></div>
   <div class="panel"><div class="panel-title">VÁLASZ</div><form class="action-row" id="caseForm"><input class="field" id="caseAnswer" value="${escapeHtml(state.caseAnswer)}" autocomplete="off" aria-label="Ügyeletes kód" placeholder="A kód" ${done ? "disabled" : ""}><button class="action-button primary" type="submit" ${done ? "disabled" : ""}>ELLENŐRZÉS</button></form><p id="caseResult" class="hint">${escapeHtml(state.caseNote || "A hibás válasz nem teljesít. Előbb a fájl és a belső oldal is kell.")}</p></div>
   <div class="panel"><div class="panel-title">HÁROM TIPP</div>${hints}</div>
-  ${explanation}`;
+  ${explanation}</div>`;
 }
 
 function academyApp() {
@@ -1093,12 +1171,17 @@ function isNarrow() {
   return !!host && host.clientWidth > 0 && host.clientWidth < 760;
 }
 
-function defaultFrame(index) {
+function defaultFrame(index, app) {
   const host = $("#windowLayer");
   const width = host.clientWidth || 800;
   const height = host.clientHeight || 500;
   const narrow = width < 760;
   if (narrow) return {x: 0, y: 0, w: width, h: height, max: true};
+  if (app === "academy") {
+    const w = Math.min(1120, Math.max(640, width - 24));
+    const h = Math.min(700, Math.max(460, height - 16));
+    return {x: 12, y: 8, w, h, max: false};
+  }
   const w = Math.min(840, Math.max(320, width - 150));
   const h = Math.min(520, Math.max(240, height - 36));
   const x = Math.min(108 + (index % 5) * 26, Math.max(8, width - w - 8));
@@ -1335,7 +1418,7 @@ function createWindow(app) {
   win.setAttribute("aria-label", appNames[app] || app);
   const narrow = isNarrow();
   const saved = narrow ? null : saneFrame(state.layout && state.layout[app]);
-  const frame = saved || defaultFrame(cascade++);
+  const frame = saved || defaultFrame(cascade++, app);
   $("#windowLayer").appendChild(win);
   windows[app] = win;
   placeWindow(win, frame);
@@ -1578,6 +1661,13 @@ function bindAppEvents(root) {
       if (mission) toast(mission.objective);
     });
   });
+  root.querySelectorAll("[data-room]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!ROOMS.some((room) => room.id === button.dataset.room)) return;
+      academyPick = button.dataset.room;
+      refreshIfOpen("academy");
+    });
+  });
   root.querySelectorAll("[data-academy]").forEach((button) => {
     button.addEventListener("click", () => {
       academyView = button.dataset.academy === "case" ? "case" : "home";
@@ -1763,6 +1853,8 @@ function tick() {
   if (clock) clock.textContent = time;
   if (taskClock) taskClock.textContent = time;
   if (dateLabel) dateLabel.textContent = date;
+  const remain = document.querySelector("#dailyClock");
+  if (remain) remain.textContent = dailyRemain();
 }
 
 function dismissBoot() {
