@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070910">
+  <meta name="description" content="HACKER LIFE — pixel-artos, offline kiberbiztonsági gyakorlóasztal. Csak szimulált labor, XP és mentés.">
+  <title>HACKER LIFE</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-terminal" viewBox="0 0 16 16">
+      <rect x="1" y="1" width="14" height="11" fill="#071018"/>
+      <rect x="1" y="1" width="14" height="1" fill="#7ee7ff"/>
+      <rect x="1" y="11" width="14" height="1" fill="#7ee7ff"/>
+      <rect x="1" y="1" width="1" height="11" fill="#7ee7ff"/>
+      <rect x="14" y="1" width="1" height="11" fill="#7ee7ff"/>
+      <rect x="3" y="4" width="2" height="2" fill="#7dffc3"/>
+      <rect x="5" y="6" width="2" height="2" fill="#7dffc3"/>
+      <rect x="3" y="8" width="5" height="2" fill="#7ee7ff"/>
+      <rect x="6" y="12" width="4" height="1" fill="#8ea3b8"/>
+      <rect x="4" y="13" width="8" height="1" fill="#8ea3b8"/>
+    </symbol>
+    <symbol id="i-files" viewBox="0 0 16 16">
+      <rect x="1" y="3" width="6" height="2" fill="#ffc857"/>
+      <rect x="1" y="5" width="14" height="9" fill="#e0a030"/>
+      <rect x="2" y="7" width="12" height="6" fill="#ffe09a"/>
+      <rect x="2" y="10" width="8" height="1" fill="#c4842a"/>
+    </symbol>
+    <symbol id="i-network" viewBox="0 0 16 16">
+      <rect x="1" y="2" width="4" height="4" fill="#7ee7ff"/>
+      <rect x="11" y="2" width="4" height="4" fill="#7dffc3"/>
+      <rect x="6" y="10" width="4" height="4" fill="#ff4fa3"/>
+      <rect x="5" y="3" width="6" height="1" fill="#3d5d78"/>
+      <rect x="7" y="4" width="1" height="6" fill="#3d5d78"/>
+    </symbol>
+    <symbol id="i-password" viewBox="0 0 16 16">
+      <rect x="5" y="2" width="6" height="1" fill="#7ee7ff"/>
+      <rect x="4" y="3" width="1" height="4" fill="#7ee7ff"/>
+      <rect x="11" y="3" width="1" height="4" fill="#7ee7ff"/>
+      <rect x="3" y="7" width="10" height="7" fill="#7dffc3"/>
+      <rect x="7" y="9" width="2" height="3" fill="#071018"/>
+    </symbol>
+    <symbol id="i-python" viewBox="0 0 16 16">
+      <rect x="4" y="1" width="7" height="2" fill="#7ee7ff"/>
+      <rect x="3" y="3" width="4" height="2" fill="#7ee7ff"/>
+      <rect x="6" y="3" width="2" height="2" fill="#e7f6ff"/>
+      <rect x="3" y="5" width="6" height="2" fill="#7dffc3"/>
+      <rect x="7" y="7" width="6" height="2" fill="#ffc857"/>
+      <rect x="10" y="9" width="3" height="2" fill="#ffc857"/>
+      <rect x="5" y="9" width="6" height="2" fill="#7dffc3"/>
+      <rect x="4" y="11" width="7" height="2" fill="#7ee7ff"/>
+      <rect x="8" y="10" width="2" height="2" fill="#071018"/>
+    </symbol>
+    <symbol id="i-missions" viewBox="0 0 16 16">
+      <rect x="7" y="1" width="2" height="2" fill="#ffc857"/>
+      <rect x="6" y="3" width="4" height="2" fill="#ffc857"/>
+      <rect x="2" y="5" width="12" height="2" fill="#ffc857"/>
+      <rect x="4" y="7" width="8" height="2" fill="#ffe09a"/>
+      <rect x="5" y="9" width="2" height="2" fill="#ffc857"/>
+      <rect x="9" y="9" width="2" height="2" fill="#ffc857"/>
+      <rect x="3" y="11" width="3" height="2" fill="#e0a030"/>
+      <rect x="10" y="11" width="3" height="2" fill="#e0a030"/>
+    </symbol>
+    <symbol id="i-about" viewBox="0 0 16 16">
+      <rect x="7" y="1" width="2" height="2" fill="#7ee7ff"/>
+      <rect x="5" y="4" width="6" height="2" fill="#7ee7ff"/>
+      <rect x="7" y="6" width="2" height="5" fill="#7dffc3"/>
+      <rect x="5" y="11" width="6" height="2" fill="#7dffc3"/>
+    </symbol>
+    <symbol id="i-lessons" viewBox="0 0 16 16">
+      <rect x="3" y="2" width="10" height="12" fill="#1a2740"/>
+      <rect x="3" y="2" width="10" height="1" fill="#ffc857"/>
+      <rect x="3" y="13" width="10" height="1" fill="#ffc857"/>
+      <rect x="3" y="2" width="1" height="12" fill="#ffc857"/>
+      <rect x="12" y="2" width="1" height="12" fill="#ffc857"/>
+      <rect x="5" y="5" width="6" height="1" fill="#7dffc3"/>
+      <rect x="5" y="8" width="6" height="1" fill="#7ee7ff"/>
+      <rect x="5" y="11" width="4" height="1" fill="#ff4fa3"/>
+    </symbol>
+    <symbol id="i-profile" viewBox="0 0 16 16">
+      <rect x="6" y="2" width="4" height="4" fill="#7ee7ff"/>
+      <rect x="4" y="8" width="8" height="5" fill="#7dffc3"/>
+      <rect x="3" y="13" width="10" height="1" fill="#ffc857"/>
+    </symbol>
+    <symbol id="i-academy" viewBox="0 0 16 16">
+      <rect x="2" y="6" width="12" height="2" fill="#ffc857"/>
+      <rect x="7" y="2" width="2" height="4" fill="#7ee7ff"/>
+      <rect x="3" y="8" width="2" height="5" fill="#7dffc3"/>
+      <rect x="7" y="8" width="2" height="5" fill="#7dffc3"/>
+      <rect x="11" y="8" width="2" height="5" fill="#7dffc3"/>
+      <rect x="2" y="13" width="12" height="1" fill="#ffc857"/>
+    </symbol>
+  </svg>
+
+  <div class="boot" id="boot">
+    <div class="boot-panel">
+      <div class="boot-mark">HL</div>
+      <div class="boot-title">HACKER LIFE OS</div>
+      <p class="boot-sub">helyi gyakorlórendszer</p>
+      <pre class="boot-log">memória .............. ok
+fájlrendszer ......... virtuális
+akadémia ............. kész
+hálózati labor ....... szimuláció
+külső kapcsolat ...... nincs</pre>
+      <button type="button" class="top-button" id="bootSkip">BELÉPÉS</button>
+    </div>
+  </div>
+
+  <main class="desktop" id="desktop">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">HL</span>
+        <span class="brand-name">HACKER LIFE</span>
+      </div>
+      <nav class="menu-bar" aria-label="Rendszermenü">
+        <div class="menu">
+          <button type="button" class="menu-btn" data-menu="apps" aria-expanded="false" aria-controls="menu-apps">Alkalmazások</button>
+          <div class="menu-pop" id="menu-apps" hidden>
+            <button type="button" data-app="terminal">Terminál</button>
+            <button type="button" data-app="files">Fájlkezelő</button>
+            <button type="button" data-app="network">Hálózati labor</button>
+            <button type="button" data-app="password">Jelszólabor</button>
+            <button type="button" data-app="python">Python műhely</button>
+            <button type="button" data-app="missions">Küldetések</button>
+            <button type="button" data-app="lessons">Leckék</button>
+            <button type="button" data-app="profile">Profil</button>
+            <button type="button" data-app="academy">Akadémia</button>
+          </div>
+        </div>
+        <div class="menu">
+          <button type="button" class="menu-btn" data-menu="system" aria-expanded="false" aria-controls="menu-system">Rendszer</button>
+          <div class="menu-pop" id="menu-system" hidden>
+            <button type="button" id="saveMenu">Mentés</button>
+            <button type="button" id="restoreMenu">Visszatöltés</button>
+            <button type="button" id="aboutButton">Névjegy</button>
+          </div>
+        </div>
+      </nav>
+      <div class="top-status">
+        <span class="dot"></span>
+        <span class="status-label">HELYI LABOR</span>
+        <span class="separator" aria-hidden="true">|</span>
+        <span id="clock">--:--</span>
+      </div>
+      <button type="button" class="top-button" id="saveButton" title="Mentés (Ctrl+S)">MENTÉS</button>
+    </header>
+
+    <section class="workspace">
+      <aside class="dock" aria-label="Programok">
+        <button type="button" class="dock-icon active" data-app="terminal" title="Terminál"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-terminal"/></svg></button>
+        <button type="button" class="dock-icon" data-app="files" title="Fájlkezelő"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-files"/></svg></button>
+        <button type="button" class="dock-icon" data-app="network" title="Hálózati labor"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-network"/></svg></button>
+        <button type="button" class="dock-icon" data-app="password" title="Jelszólabor"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-password"/></svg></button>
+        <button type="button" class="dock-icon" data-app="python" title="Python műhely"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-python"/></svg></button>
+        <button type="button" class="dock-icon" data-app="missions" title="Küldetések"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-missions"/></svg></button>
+        <button type="button" class="dock-icon" data-app="lessons" title="Leckék"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-lessons"/></svg></button>
+        <button type="button" class="dock-icon" data-app="profile" title="Profil"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-profile"/></svg></button>
+        <button type="button" class="dock-icon" data-app="academy" title="Akadémia"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-academy"/></svg></button>
+      </aside>
+
+      <section class="desktop-area" id="desktopArea">
+        <div class="wallpaper" aria-hidden="true">
+          <span class="orb orb-a"></span>
+          <span class="orb orb-b"></span>
+          <svg class="city" viewBox="0 0 320 96" preserveAspectRatio="xMidYMax slice">
+            <g fill="#140818">
+              <rect x="0" y="58" width="18" height="38"/>
+              <rect x="22" y="40" width="14" height="56"/>
+              <rect x="40" y="50" width="22" height="46"/>
+              <rect x="66" y="28" width="12" height="68"/>
+              <rect x="82" y="46" width="20" height="50"/>
+              <rect x="106" y="34" width="16" height="62"/>
+              <rect x="126" y="52" width="24" height="44"/>
+              <rect x="154" y="22" width="10" height="74"/>
+              <rect x="168" y="44" width="18" height="52"/>
+              <rect x="190" y="36" width="14" height="60"/>
+              <rect x="208" y="50" width="26" height="46"/>
+              <rect x="238" y="30" width="12" height="66"/>
+              <rect x="254" y="48" width="20" height="48"/>
+              <rect x="278" y="38" width="16" height="58"/>
+              <rect x="298" y="54" width="22" height="42"/>
+            </g>
+            <g fill="#7ee7ff" opacity=".85">
+              <rect x="26" y="46" width="2" height="2"/>
+              <rect x="32" y="54" width="2" height="2"/>
+              <rect x="70" y="36" width="2" height="2"/>
+              <rect x="112" y="42" width="2" height="2"/>
+              <rect x="158" y="30" width="2" height="2"/>
+              <rect x="196" y="44" width="2" height="2"/>
+              <rect x="242" y="38" width="2" height="2"/>
+              <rect x="284" y="46" width="2" height="2"/>
+            </g>
+            <g fill="#ff4fa3" opacity=".8">
+              <rect x="46" y="58" width="2" height="2"/>
+              <rect x="88" y="56" width="2" height="2"/>
+              <rect x="132" y="60" width="2" height="2"/>
+              <rect x="174" y="52" width="2" height="2"/>
+              <rect x="216" y="58" width="2" height="2"/>
+              <rect x="260" y="56" width="2" height="2"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="desktop-icons">
+          <button type="button" class="desktop-shortcut" data-app="academy"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-academy"/></svg></span><span>Akadémia</span></button>
+          <button type="button" class="desktop-shortcut" data-app="missions"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-missions"/></svg></span><span>Küldetések</span></button>
+          <button type="button" class="desktop-shortcut" data-app="files"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-files"/></svg></span><span>Fájlok</span></button>
+          <button type="button" class="desktop-shortcut" data-app="network"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-network"/></svg></span><span>Hálózat</span></button>
+          <button type="button" class="desktop-shortcut" data-app="python"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-python"/></svg></span><span>Python</span></button>
+          <button type="button" class="desktop-shortcut" data-app="lessons"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-lessons"/></svg></span><span>Leckék</span></button>
+          <button type="button" class="desktop-shortcut" data-app="profile"><span class="shortcut-art"><svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-profile"/></svg></span><span>Profil</span></button>
+        </div>
+
+        <aside class="desk-widget" aria-label="Laborállapot">
+          <div class="widget-kicker">HELYI CSOMÓPONT</div>
+          <div class="widget-title">TRAINING NET</div>
+          <div class="widget-row"><span class="dot"></span> szimulált</div>
+          <div class="widget-row muted">192.0.2.0/24</div>
+          <div class="widget-note">Nincs külső forgalom</div>
+        </aside>
+
+        <div class="window-layer" id="windowLayer"></div>
+        <div class="toast" id="toast" role="status"></div>
+      </section>
+    </section>
+
+    <footer class="taskbar">
+      <button type="button" class="start-btn" id="startButton" aria-expanded="false" aria-controls="startMenu" title="Indító">
+        <span class="brand-mark">HL</span>
+      </button>
+      <div class="task-windows" id="taskWindows" aria-label="Nyitott ablakok"></div>
+      <div class="task-center"><span class="task-indicator"></span><span class="task-center-label">Gyakorlókörnyezet aktív</span></div>
+      <div class="task-right">
+        <div class="xp-wrap" title="Tapasztalati pont">
+          <span id="levelLabel">LVL 1</span>
+          <div class="xp-track" aria-hidden="true"><span id="xpBar"></span></div>
+          <span id="xpLabel">0 / 100 XP</span>
+        </div>
+        <span id="dateLabel" class="date-label"></span>
+        <span id="taskClock" class="task-clock">--:--</span>
+      </div>
+    </footer>
+
+    <div class="start-menu" id="startMenu" hidden>
+      <div class="start-head">HACKER LIFE OS</div>
+      <button type="button" data-app="terminal">Terminál</button>
+      <button type="button" data-app="files">Fájlkezelő</button>
+      <button type="button" data-app="network">Hálózati labor</button>
+      <button type="button" data-app="password">Jelszólabor</button>
+      <button type="button" data-app="python">Python műhely</button>
+      <button type="button" data-app="missions">Küldetések</button>
+      <button type="button" data-app="lessons">Leckék</button>
+      <button type="button" data-app="profile">Profil</button>
+      <button type="button" data-app="academy">Akadémia</button>
+      <button type="button" id="startAbout">Névjegy</button>
+    </div>
+  </main>
+
+  <template id="windowTemplate">
+    <section class="window" role="region">
+      <div class="window-titlebar">
+        <div class="window-title">
+          <span class="window-symbol"></span>
+          <span class="window-name">APP</span>
+        </div>
+        <div class="window-controls">
+          <button type="button" class="win-min" aria-label="Kis méret" title="Kis méret"></button>
+          <button type="button" class="win-max" aria-label="Teljes méret" title="Teljes méret"></button>
+          <button type="button" class="win-close" aria-label="Bezárás" title="Bezárás"></button>
+        </div>
+      </div>
+      <div class="window-content"></div>
+      <div class="resize n" data-dir="n"></div>
+      <div class="resize e" data-dir="e"></div>
+      <div class="resize s" data-dir="s"></div>
+      <div class="resize w" data-dir="w"></div>
+      <div class="resize ne" data-dir="ne"></div>
+      <div class="resize nw" data-dir="nw"></div>
+      <div class="resize se" data-dir="se" title="Átméretezés"></div>
+      <div class="resize sw" data-dir="sw"></div>
+    </section>
+  </template>
+  <script src="app.js"></script>
+</body>
+</html>
