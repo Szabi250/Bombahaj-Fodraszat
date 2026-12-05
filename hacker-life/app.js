@@ -1067,9 +1067,14 @@ function academyHome() {
     ["network", "i-network", "Laborok"],
     ["python", "i-python", "Python"],
     ["profile", "i-profile", "Profil"],
+    ["save", "", "Mentés"],
     ["close", "", "Kilépés"]
   ].map(([id, sprite, label]) => {
-    const mark = sprite ? icon(sprite) : `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v6H7zM3 4l1 1a5 5 0 1 0 8 0l1-1a7 7 0 1 1-10 0z"/></svg>`;
+    const mark = sprite
+      ? icon(sprite)
+      : id === "save"
+        ? `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 2h8l2 2v10H3zM5 2v4h5V2M5 9h6v4H5z"/></svg>`
+        : `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v6H7zM3 4l1 1a5 5 0 1 0 8 0l1-1a7 7 0 1 1-10 0z"/></svg>`;
     return `<button type="button" class="nav-btn${id === "home" ? " active" : ""}" data-nav="${id}">${mark}<span>${label}</span></button>`;
   }).join("");
   return `<div class="academy-dash">
@@ -1490,8 +1495,37 @@ function refreshIfOpen(app) {
   if (win) fillWindow(win, app);
 }
 
+function revealDesktop() {
+  document.body.classList.remove("academy-front");
+  if (windows.academy) windows.academy.classList.remove("is-front");
+}
+
+function presentAcademy() {
+  document.body.classList.add("academy-front");
+  state.currentApp = "academy";
+  let win = windows.academy;
+  const fresh = !win;
+  if (!win) win = createWindow("academy");
+  win.classList.remove("minimized");
+  win.classList.add("maximized", "is-front");
+  fitMax(win);
+  syncMaxButton(win);
+  if (fresh) fillWindow(win, "academy");
+  Object.entries(windows).forEach(([name, other]) => {
+    if (name !== "academy") other.classList.add("minimized");
+  });
+  focusWindow(win);
+  closeMenus();
+}
+
 function openApp(app) {
   if (!renderers[app]) return;
+  if (app === "academy") {
+    presentAcademy();
+    return;
+  }
+  revealDesktop();
+  if (windows.academy) windows.academy.classList.add("minimized");
   state.currentApp = app;
   let win = windows[app];
   const fresh = !win;
@@ -1748,12 +1782,16 @@ function bindAppEvents(root) {
       const target = button.dataset.nav;
       if (target === "home") {
         academyView = "home";
-        refreshIfOpen("academy");
+        if (windows.academy) refreshIfOpen("academy");
+        presentAcademy();
+        return;
+      }
+      if (target === "save") {
+        save();
         return;
       }
       if (target === "close") {
-        const win = button.closest("[data-win]");
-        if (win) closeWindow(win);
+        revealDesktop();
         return;
       }
       if (renderers[target]) openApp(target);
@@ -1964,26 +2002,7 @@ function closeMenus() {
 }
 
 function restoreSession() {
-  const layout = state.layout && typeof state.layout === "object" ? state.layout : {};
-  const apps = Object.keys(layout).filter((app) => renderers[app]);
-  const current = renderers[state.currentApp] ? state.currentApp : "terminal";
-  if (!apps.length) {
-    openApp(current);
-    return;
-  }
-  apps.forEach((app) => {
-    if (app === current) return;
-    openApp(app);
-    const frame = saneFrame(layout[app]);
-    if (frame && frame.min && windows[app]) windows[app].classList.add("minimized");
-  });
-  openApp(current);
-  const currentFrame = saneFrame(layout[current]);
-  if (currentFrame && currentFrame.min && windows[current]) {
-    windows[current].classList.add("minimized");
-    windows[current].classList.remove("active");
-    syncChrome();
-  }
+  presentAcademy();
 }
 
 function tick() {

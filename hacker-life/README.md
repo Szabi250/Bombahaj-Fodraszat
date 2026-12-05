@@ -8,7 +8,7 @@ Windows: dupla kattintás a `HACKER-LIFE.bat` fájlra. A parancsfájl a mellette
 
 Más rendszeren nyisd meg az `index.html` fájlt a böngészőben, vagy egy helyi statikus szerverrel.
 
-A belépő képernyő a BELÉPÉS gombbal átugorható. A játékállás a MENTÉS gombbal (vagy Ctrl+S / Cmd+S) a böngésző LocalStorage tárhelyére kerül. Szintlépéskor a mentés magától is lefut.
+A belépő képernyő a BELÉPÉS gombbal átugorható. Utána az első képernyő az akadémia: várostérkép, profil, XP és a bal oldali navigáció. A régi alkalmazások erről a navigációról nyílnak. A játékállás a Mentés gombbal (vagy Ctrl+S / Cmd+S) a böngésző LocalStorage tárhelyére kerül. Szintlépéskor a mentés magától is lefut.
 
 A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet nem töltődik be, a böngésző monospace betűje lép a helyére.
 

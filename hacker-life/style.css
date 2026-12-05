@@ -97,6 +97,24 @@ body.interacting, body.interacting * { user-select: none !important; }
   position: relative;
   background: var(--bg);
 }
+body.academy-front .topbar,
+body.academy-front .dock,
+body.academy-front .taskbar,
+body.academy-front .desktop-icons,
+body.academy-front .desk-widget,
+body.academy-front .wallpaper { display: none; }
+body.academy-front .desktop { background: #070b16; }
+body.academy-front .window.is-front { border: 0; box-shadow: none; }
+body.academy-front .window.is-front .window-titlebar,
+body.academy-front .window.is-front .resize { display: none; }
+body.academy-front .window.is-front .window-content { background: #070b16; display: flex; flex-direction: column; }
+body.academy-front .academy-dash { flex: 1; min-height: 100%; align-items: stretch; }
+body.academy-front .academy-nav,
+body.academy-front .academy-main,
+body.academy-front .dash-side { min-height: 100%; }
+body.academy-front .academy-main { flex: 1; }
+body.academy-front .mission-map { flex: 1; }
+body.academy-front .nav-motto { margin-top: auto; }
 .topbar, .taskbar {
   height: 46px;
   flex-shrink: 0;
