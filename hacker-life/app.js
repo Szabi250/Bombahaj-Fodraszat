@@ -432,6 +432,7 @@ function cloneNode(node) {
 
 function destination(sourcePath, destPath) {
   const source = parentOf(sourcePath);
+  if (!source) return null;
   const destNode = vfsNode(destPath);
   if (destNode && destNode.type === "dir") {
     return parentOf(resolvePath(destPath).replace(/\/$/, "") + "/" + source.name);
@@ -448,6 +449,7 @@ function insideSource(sourcePath, destPath) {
 function copyPath(sourcePath, destPath) {
   const sourceNode = vfsNode(sourcePath);
   if (!sourceNode) return vfsFail("A forrás nem található.");
+  if (!parentOf(sourcePath)) return vfsFail("Ezt az útvonalat nem lehet másolni.");
   if (insideSource(sourcePath, destPath)) return vfsFail("A cél a forráson belül van.");
   const place = destination(sourcePath, destPath);
   if (!place) return vfsFail("Érvénytelen cél.");
@@ -603,6 +605,7 @@ function load() {
       state.caseHints.archive = [0, 1, 2].map((index) => !!data.caseHints.archive[index]);
     }
     if (typeof data.dailyDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.dailyDate)) state.dailyDate = data.dailyDate;
+    if (typeof data.openFile === "string") state.openFile = data.openFile.slice(0, 240);
     if (Array.isArray(data.commandHistory)) {
       typedHistory.splice(0, typedHistory.length);
       data.commandHistory.filter((item) => typeof item === "string").slice(-80).forEach((item) => typedHistory.push(item));
@@ -774,6 +777,7 @@ function runCommand(raw) {
   pushTerm(shellPrompt() + " " + cmd, "system");
   if (/[|&;<>`]/.test(cmd) || /\$\(/.test(cmd)) {
     pushTerm("A gyakorló terminál egyszerre egy parancsot futtat, és nem éri el a géped héját.", "error");
+    save({silent: true});
     return;
   }
   const parts = tokenize(cmd);
@@ -782,6 +786,7 @@ function runCommand(raw) {
   const known = ["help", "pwd", "ls", "cd", "mkdir", "touch", "cat", "cp", "mv", "rm", "history", "whoami", "date", "clear", "scan", "missions", "hint"];
   if (!known.includes(base)) {
     pushTerm("Ismeretlen parancs: " + base + ". Írd be: help", "error");
+    save({silent: true});
     return;
   }
   rememberCommand(base);
@@ -1065,15 +1070,15 @@ function academyHome() {
     </section>
     <aside class="dash-side">
       <section class="side-card">
-        <div class="panel-title">JÁTÉKOS</div>
-        <div class="profile-row"><img src="assets/portrait-hacker.jpg" alt=""><div><b>player</b><p class="muted">${escapeHtml(rankName())} · szint ${state.level}</p><p class="muted">${state.xp} / ${need} XP</p></div></div>
-        <p class="muted">Küldetés ${state.completed.length} · gyakorlat ${practiceDone} / ${practice.length} · jelvény ${owned.length}</p>
-      </section>
-      <section class="side-card">
         <div class="daily-head"><div class="panel-title">NAPI KIHÍVÁS</div><span id="dailyClock">${dailyRemain()}</span></div>
         <p>${escapeHtml(daily.q)}</p>
         ${dailyBlock}
         <p class="muted">+20 XP</p>
+      </section>
+      <section class="side-card">
+        <div class="panel-title">JÁTÉKOS</div>
+        <div class="profile-row"><img src="assets/portrait-hacker.jpg" alt=""><div><b>player</b><p class="muted">${escapeHtml(rankName())} · szint ${state.level}</p><p class="muted">${state.xp} / ${need} XP</p></div></div>
+        <p class="muted">Küldetés ${state.completed.length} · gyakorlat ${practiceDone} / ${practice.length} · jelvény ${owned.length}</p>
       </section>
       <section class="side-card"><div class="panel-title">JELVÉNYEK</div>${badges}</section>
     </aside>
@@ -1619,12 +1624,14 @@ function bindAppEvents(root) {
     const name = root.querySelector("#newName").value.trim();
     const message = root.querySelector("#fileMessage");
     const result = name ? makeFile(name) : vfsFail("Adj meg egy nevet.");
-    if (message) message.textContent = result.ok ? "Fájl kész: " + result.value : result.error;
+    const text = result.ok ? "Fájl kész: " + result.value : result.error;
     if (result.ok) {
       state.openFile = result.value;
       rememberCommand("touch");
+      refreshIfOpen("files");
     }
-    refreshIfOpen("files");
+    const note = document.querySelector("#fileMessage") || message;
+    if (note) note.textContent = text;
     gradeAll();
     save({silent: true});
   });
@@ -1632,9 +1639,13 @@ function bindAppEvents(root) {
     const name = root.querySelector("#newName").value.trim();
     const message = root.querySelector("#fileMessage");
     const result = name ? makeDir(name) : vfsFail("Adj meg egy nevet.");
-    if (result.ok) rememberCommand("mkdir");
-    if (message) message.textContent = result.ok ? "Mappa kész: " + result.value : result.error;
-    refreshIfOpen("files");
+    const text = result.ok ? "Mappa kész: " + result.value : result.error;
+    if (result.ok) {
+      rememberCommand("mkdir");
+      refreshIfOpen("files");
+    }
+    const note = document.querySelector("#fileMessage") || message;
+    if (note) note.textContent = text;
     gradeAll();
     save({silent: true});
   });

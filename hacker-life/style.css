@@ -565,8 +565,9 @@ body.interacting, body.interacting * { user-select: none !important; }
 .mission-map {
   grid-area: map;
   position: relative;
-  height: 236px;
-  min-height: 0;
+  height: auto;
+  min-height: 248px;
+  align-self: start;
   overflow: hidden;
   border: 2px solid #39e7ff;
   box-shadow: 0 0 18px rgba(57, 231, 255, .28), inset 0 0 30px rgba(0, 0, 0, .35);
@@ -616,7 +617,7 @@ body.interacting, body.interacting * { user-select: none !important; }
 .map-node.done { border-color: var(--green); }
 .map-node.selected { border-color: var(--amber); transform: translateY(-2px); }
 .map-node:hover { border-color: var(--green); }
-.dash-side { grid-area: side; display: flex; flex-direction: column; gap: 8px; min-width: 0; height: 236px; min-height: 0; overflow: auto; align-self: start; }
+.dash-side { grid-area: side; display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: 248px; min-height: 0; overflow: auto; align-self: start; }
 .academy-dash p, .academy-dash .step-list, .academy-dash .hint { margin: 2px 0; }
 .side-card, .dash-detail, .case-hero { padding: 10px; }
 .profile-row { display: flex; gap: 8px; align-items: center; }
@@ -648,6 +649,8 @@ body.interacting, body.interacting * { user-select: none !important; }
 @keyframes scan-shift { from { background-position: 0 0; } to { background-position: 0 16px; } }
 @container academy (max-width: 760px) {
   .academy-dash { grid-template-columns: 1fr; grid-template-areas: "top" "map" "detail" "side"; }
+  .mission-map { min-height: 0; overflow: visible; }
+  .dash-side { max-height: none; overflow: visible; }
   .map-nodes, .dash-detail, .case-hero { grid-template-columns: 1fr 1fr; }
   .dash-detail > img, .case-hero img { width: 100%; }
 }
