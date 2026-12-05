@@ -1018,81 +1018,123 @@ function dailyRemain() {
 
 function academyHome() {
   const need = state.level * 100;
+  const xpWidth = Math.max(0, Math.min(100, (state.xp / need) * 100));
   const storyDone = ROOMS.filter((room) => isDone(room.id)).length;
+  const missionDone = missions.filter((mission) => isDone(mission.id)).length;
   const practice = missions.filter((mission) => mission.id !== "archive");
   const practiceDone = practice.filter((mission) => isDone(mission.id)).length;
+  const lessonDone = Object.keys(state.lessonDone).length;
   const daily = dailyChallenge();
   const dailyReady = state.dailyDate === todayKey();
   const owned = achievementDefs.filter((item) => state.achievements.includes(item.id));
+  const icon = (id) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#${id}"/></svg>`;
+  const percent = (done, total) => total ? Math.round((done / total) * 100) : 0;
   if (!ROOMS.some((room) => room.id === academyPick)) academyPick = "archive";
   const picked = ROOMS.find((room) => room.id === academyPick) || ROOMS[0];
   const pickedMission = missions.find((mission) => mission.id === picked.id);
   const pickedDone = isDone(picked.id);
   const pickedLocked = !roomOpen(picked);
+  const pickedReward = pickedMission ? missionReward(pickedMission) : 0;
   const nodes = ROOMS.map((room, index) => {
     const done = isDone(room.id);
     const locked = !roomOpen(room);
-    const stateLabel = done ? "Teljesítve" : locked ? "Zárva" : (missionReward(missions.find((mission) => mission.id === room.id) || {id: room.id, reward: 0}) + " XP");
+    const mission = missions.find((item) => item.id === room.id);
+    const reward = mission ? missionReward(mission) : 0;
+    const stateLabel = done ? reward + " XP" : locked ? "Zárva" : reward + " XP";
     return `<button type="button" class="map-node${locked ? " locked" : ""}${done ? " done" : ""}${room.id === picked.id ? " selected" : ""}" data-room="${room.id}" aria-pressed="${room.id === picked.id}">
       <img src="${room.art}" alt="">
-      <span class="map-copy"><span class="map-index">${String(index + 1).padStart(2, "0")} ${escapeHtml(room.title)}</span><span class="map-state">${done ? "✓ " : ""}${escapeHtml(stateLabel)}</span></span>
+      <span class="map-copy"><span class="map-index">${String(index + 1).padStart(2, "0")} ${escapeHtml(room.title)}</span><span class="map-state">${escapeHtml(stateLabel)}</span></span>
     </button>`;
   }).join("");
-  const goals = pickedMission
-    ? `<ul class="step-list">${pickedMission.steps.map((step) => `<li class="${pickedDone || step.check() ? "done" : ""}">${pickedDone || step.check() ? "✓" : "○"} ${escapeHtml(step.text)}</li>`).join("")}</ul>`
-    : "";
   const action = roomOpen(picked)
-    ? `<button type="button" class="action-button primary" data-academy="case">${pickedDone ? "MEGOLDÁS" : "MEGNYITÁS"}</button>`
+    ? `<button type="button" class="action-button primary" data-academy="case">${pickedDone ? "MEGOLDÁS" : "KÜLDETÉS INDÍTÁSA"}</button>`
     : `<p class="lock-note">${escapeHtml(roomLockText(picked))}</p>`;
-  const rewardLine = pickedMission ? picked.difficulty + " · jutalom most " + missionReward(pickedMission) + " XP" : picked.difficulty;
-  const practiceHtml = practice.map((mission) => {
-    if (isDone(mission.id)) return `<span class="practice-chip done">✓ ${escapeHtml(mission.title)}</span>`;
-    return `<button type="button" class="action-button" data-practice="${mission.id}">${escapeHtml(mission.title)}</button>`;
-  }).join("");
-  const badges = (owned.length ? owned : achievementDefs.slice(0, 3)).slice(-4).reverse().map((item) => {
-    const has = state.achievements.includes(item.id);
-    return `<article class="badge ${has ? "" : "locked"}"><h3>${has ? "✓" : "○"} ${escapeHtml(item.title)}</h3><p class="muted">${escapeHtml(item.desc)}</p></article>`;
-  }).join("");
+  const rewardLine = pickedDone && pickedMission
+    ? "Teljesítve · jutalom " + pickedReward + " XP"
+    : pickedMission ? picked.difficulty + " · jutalom " + pickedReward + " XP" : picked.difficulty;
+  const nextPractice = practice.find((mission) => !isDone(mission.id));
+  const practiceAttrs = nextPractice ? `data-practice="${nextPractice.id}"` : `data-nav="missions"`;
+  const recent = owned.slice(-3).reverse().map((item) => `<button type="button" class="award-row" data-nav="profile"><span>${escapeHtml(item.title)}</span><b>${item.reward ? "+" + item.reward + " XP" : "megvan"}</b></button>`).join("");
   const dailyBlock = dailyReady
     ? `<p class="hint">Mai feladat kész. ${escapeHtml(daily.why)}</p>`
     : `<form class="daily-form" id="dailyForm"><input class="field" id="dailyAnswer" autocomplete="off" aria-label="Napi válasz" placeholder="Válasz"><button class="action-button primary" type="submit">ELLENŐRZÉS</button></form><p id="dailyResult" class="hint">A válasz csak akkor számít, ha stimmel.</p>`;
+  const nav = [
+    ["home", "i-academy", "Főoldal"],
+    ["missions", "i-missions", "Küldetések"],
+    ["lessons", "i-lessons", "Tananyagok"],
+    ["network", "i-network", "Laborok"],
+    ["python", "i-python", "Python"],
+    ["profile", "i-profile", "Profil"],
+    ["close", "", "Kilépés"]
+  ].map(([id, sprite, label]) => {
+    const mark = sprite ? icon(sprite) : `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v6H7zM3 4l1 1a5 5 0 1 0 8 0l1-1a7 7 0 1 1-10 0z"/></svg>`;
+    return `<button type="button" class="nav-btn${id === "home" ? " active" : ""}" data-nav="${id}">${mark}<span>${label}</span></button>`;
+  }).join("");
   return `<div class="academy-dash">
-    <header class="dash-top">
-      <div class="greet-chip"><span class="greet-mark">✓</span><span><b>Üdv, player!</b><small>${dailyReady ? "A napi kérdés megvan." : "Készen állsz a napi kérdésre?"}</small></span></div>
-      <div class="level-chip"><span class="rank-chip">${escapeHtml(rankName())}</span><span>Szint ${state.level}</span><div class="progress"><span style="width:${Math.max(0, Math.min(100, (state.xp / need) * 100))}%"></span></div><span>${state.xp} / ${need} XP</span></div>
-      <div class="story-chip">Történet ${storyDone} / ${ROOMS.length}</div>
-    </header>
-    <section class="mission-map" aria-label="Küldetések térképe">
-      <img class="map-bg" src="assets/map-city.jpg" alt="">
-      <div class="map-scan" aria-hidden="true"></div>
-      <div class="map-head"><span>KÜLDETÉSEK TÉRKÉPE</span><small>Válassz helyszínt. A zárt terem nem nyílik meg.</small></div>
-      <div class="map-nodes">${nodes}</div>
-    </section>
+    <nav class="academy-nav" aria-label="Akadémia">${nav}<p class="nav-motto">Gyakorolj.<br>Tanulj.<br>Fejlődj.</p></nav>
+    <div class="academy-main">
+      <header class="hero-banner">
+        <img class="hero-city" src="assets/map-city.jpg" alt="">
+        <img class="hero-portrait" src="assets/portrait-hacker.jpg" alt="">
+        <div class="hero-copy"><b>HACKER LIFE</b><small>Gyakorolj. Tanulj. Fejlődj.</small></div>
+        <div class="hero-level"><span class="rank-chip">${escapeHtml(rankName())}</span><span>Szint ${state.level}</span><div class="progress"><span style="width:${xpWidth}%"></span></div><span>${state.xp} / ${need} XP</span></div>
+        <button type="button" class="stat-pill" data-nav="missions">${icon("i-missions")}<b>${storyDone}</b><small>terem</small></button>
+        <button type="button" class="stat-pill" data-nav="profile">${icon("i-profile")}<b>${owned.length}</b><small>jelvény</small></button>
+      </header>
+      <section class="welcome-card"><p><b>Hacker Akadémia.</b> Válassz helyszínt a térképen. A nyitott terem a saját képernyőjére visz, a zárt a feltételét mutatja.</p></section>
+      <section class="mission-map" aria-label="Küldetések térképe">
+        <img class="map-bg" src="assets/map-city.jpg" alt="">
+        <div class="map-scan" aria-hidden="true"></div>
+        <svg class="map-path" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true"><path d="M36 58 H364 V162 H36" fill="none" stroke="#39e7ff" stroke-width="2" stroke-dasharray="7 6"/></svg>
+        <div class="map-head"><span>KÜLDETÉS TÉRKÉP</span><small>A kész terem a jutalmát mutatja. A zárt nem indul.</small></div>
+        <div class="map-nodes">${nodes}</div>
+      </section>
+      <div class="dash-bottom">
+        <section class="side-card dash-detail">
+          <img src="${picked.id === "archive" ? "assets/detail-archive.jpg" : picked.art}" alt="">
+          <div>
+            <div class="detail-title"><span>Aktuális küldetés</span>${pickedDone ? `<span class="done-pill">${pickedReward} XP</span>` : pickedLocked ? `<span class="lock-pill">Zárva</span>` : ""}</div>
+            <b class="detail-name">${String(ROOMS.indexOf(picked) + 1).padStart(2, "0")} ${escapeHtml(picked.title)}</b>
+            <p>${escapeHtml(pickedMission ? pickedMission.story : picked.story)}</p>
+            <p class="muted">${escapeHtml(rewardLine)}</p>
+            <div class="detail-action">${action}</div>
+          </div>
+        </section>
+        <section class="side-card">
+          <div class="panel-title">Fejlődés</div>
+          <div class="ring-row">
+            <button type="button" class="progress-ring" style="--p:${percent(missionDone, missions.length)}" data-nav="missions"><span class="ring-core">${percent(missionDone, missions.length)}%</span><small>Küldetések</small></button>
+            <button type="button" class="progress-ring" style="--p:${percent(lessonDone, lessons.length)}" data-nav="lessons"><span class="ring-core">${percent(lessonDone, lessons.length)}%</span><small>Tananyagok</small></button>
+            <button type="button" class="progress-ring" style="--p:${percent(practiceDone, practice.length)}" ${practiceAttrs}><span class="ring-core">${percent(practiceDone, practice.length)}%</span><small>Gyakorlat</small></button>
+          </div>
+        </section>
+        <section class="side-card">
+          <div class="panel-title">Legutóbbi eredmények</div>
+          <div class="award-list">${recent || `<button type="button" class="award-row" data-nav="profile"><span>Még nincs jelvény</span><b>Profil</b></button>`}</div>
+        </section>
+      </div>
+    </div>
     <aside class="dash-side">
+      <section class="side-card profile-card">
+        <div class="panel-title">Játékos profil</div>
+        <div class="profile-row"><img src="assets/portrait-hacker.jpg" alt=""><div><b>player</b><p class="muted">${escapeHtml(rankName())}</p><p class="muted">Szint ${state.level}</p></div></div>
+        <div class="progress"><span style="width:${xpWidth}%"></span></div>
+        <p class="muted">${state.xp} / ${need} XP</p>
+        <ul class="stat-list">
+          <li><span>Teljesített küldetés</span><b>${missionDone} / ${missions.length}</b></li>
+          <li><span>Tananyag</span><b>${lessonDone} / ${lessons.length}</b></li>
+          <li><span>Gyakorlat</span><b>${practiceDone} / ${practice.length}</b></li>
+          <li><span>Jelvény</span><b>${owned.length} / ${achievementDefs.length}</b></li>
+        </ul>
+        <button type="button" class="action-button" data-nav="profile">PROFIL MEGNYITÁSA</button>
+      </section>
       <section class="side-card">
-        <div class="daily-head"><div class="panel-title">NAPI KIHÍVÁS</div><span id="dailyClock">${dailyRemain()}</span></div>
+        <div class="daily-head"><div class="panel-title">Napi kihívás</div><span id="dailyClock">${dailyRemain()}</span></div>
         <p>${escapeHtml(daily.q)}</p>
         ${dailyBlock}
-        <p class="muted">+20 XP</p>
+        <p class="muted">+20 XP, naponta egyszer.</p>
       </section>
-      <section class="side-card">
-        <div class="panel-title">JÁTÉKOS</div>
-        <div class="profile-row"><img src="assets/portrait-hacker.jpg" alt=""><div><b>player</b><p class="muted">${escapeHtml(rankName())} · szint ${state.level}</p><p class="muted">${state.xp} / ${need} XP</p></div></div>
-        <p class="muted">Küldetés ${state.completed.length} · gyakorlat ${practiceDone} / ${practice.length} · jelvény ${owned.length}</p>
-      </section>
-      <section class="side-card"><div class="panel-title">JELVÉNYEK</div>${badges}</section>
     </aside>
-    <section class="dash-detail">
-      <img src="${picked.id === "archive" ? "assets/detail-archive.jpg" : picked.art}" alt="">
-      <div>
-        <div class="detail-title"><span>${String(ROOMS.indexOf(picked) + 1).padStart(2, "0")} ${escapeHtml(picked.title)}</span>${pickedDone ? `<span class="done-pill">Teljesítve</span>` : pickedLocked ? `<span class="lock-pill">Zárva</span>` : ""}</div>
-        <p>${escapeHtml(pickedMission ? pickedMission.story : picked.story)}</p>
-        <p class="muted">${escapeHtml(rewardLine)}</p>
-        ${goals}
-        <div class="practice-row"><span class="muted">Gyakorlat</span>${practiceHtml}</div>
-      </div>
-      <div class="detail-action">${action}</div>
-    </section>
   </div>`;
 }
 
@@ -1183,9 +1225,9 @@ function defaultFrame(index, app) {
   const narrow = width < 760;
   if (narrow) return {x: 0, y: 0, w: width, h: height, max: true};
   if (app === "academy") {
-    const w = Math.min(1120, Math.max(640, width - 24));
-    const h = Math.min(700, Math.max(460, height - 16));
-    return {x: 12, y: 8, w, h, max: false};
+    const w = Math.min(1280, Math.max(720, width - 16));
+    const h = Math.min(820, Math.max(520, height - 12));
+    return {x: 8, y: 6, w, h, max: false};
   }
   const w = Math.min(840, Math.max(320, width - 150));
   const h = Math.min(520, Math.max(240, height - 36));
@@ -1674,9 +1716,27 @@ function bindAppEvents(root) {
   });
   root.querySelectorAll("[data-room]").forEach((button) => {
     button.addEventListener("click", () => {
-      if (!ROOMS.some((room) => room.id === button.dataset.room)) return;
-      academyPick = button.dataset.room;
+      const room = ROOMS.find((item) => item.id === button.dataset.room);
+      if (!room) return;
+      academyPick = room.id;
+      if (roomOpen(room)) academyView = "case";
       refreshIfOpen("academy");
+    });
+  });
+  root.querySelectorAll("[data-nav]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = button.dataset.nav;
+      if (target === "home") {
+        academyView = "home";
+        refreshIfOpen("academy");
+        return;
+      }
+      if (target === "close") {
+        const win = button.closest("[data-win]");
+        if (win) closeWindow(win);
+        return;
+      }
+      if (renderers[target]) openApp(target);
     });
   });
   root.querySelectorAll("[data-academy]").forEach((button) => {

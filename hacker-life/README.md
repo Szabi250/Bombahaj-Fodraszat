@@ -22,7 +22,7 @@ A felület a VT323 és Press Start 2P betűket használja. Ha a betűkészlet ne
 - Játékbeli terminál a memóriában lévő fájlrendszeren: `help`, `pwd`, `ls`, `cd`, `mkdir`, `touch`, `cat`, `cp`, `mv`, `rm`, `history`, `whoami`, `date`, `clear`, `scan`, `missions`, `hint`
 - Virtuális fájlkezelő mappákkal és szerkeszthető szövegfájlokkal
 - Leckék, amelyek a fájlrendszer vagy a Python-kimenet állapotát ellenőrzik
-- Akadémia: neon térkép saját helyszínképekkel, részletező panel, profil, XP-sáv és napi kihívás. A zárt termek kiválaszthatók, de nem nyílnak meg
+- Akadémia: városos küldetéstérkép, profil, XP, napi kérdés és navigáció. Az archívum a helyszínre kattintva nyílik. A zárt terem a feltételét mutatja, indító gomb nélkül
 - Archív belépő: végigjátszható történet a virtuális fájlon és egy játékban rajzolt belső oldalon. Három tipp van, mindegyik 15 XP-t levon
 - Profil: XP, szint, jelvények, mentés és visszatöltés
 - Python műhely: szerkeszthető példák, Pyodide a böngészőben. Ha nem töltődik be, hibaüzenet jelenik meg, a kód nem fut le
